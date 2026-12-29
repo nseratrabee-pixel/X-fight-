@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#0a2010"/>
+      <stop offset="100%" stop-color="#000408"/>
+    </radialGradient>
+    <linearGradient id="xgrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00ffaa"/>
+      <stop offset="50%" stop-color="#ffdd00"/>
+      <stop offset="100%" stop-color="#00ffaa"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="210" fill="none" stroke="#00ffaa" stroke-width="3" opacity="0.45"/>
+  <circle cx="256" cy="256" r="230" fill="none" stroke="#ffdd00" stroke-width="2" opacity="0.35"/>
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#00ffaa" stroke-width="1.5" opacity="0.25"/>
+  <!-- X حرف -->
+  <g filter="url(#glow)">
+    <path d="M 140 145 L 215 145 L 256 220 L 297 145 L 372 145 L 296 256 L 372 367 L 297 367 L 256 292 L 215 367 L 140 367 L 216 256 Z"
+          fill="url(#xgrad)"/>
+  </g>
+  <!-- Fight نص -->
+  <text x="256" y="448" text-anchor="middle"
+        font-family="Arial Black, Arial, sans-serif" font-weight="900"
+        font-size="62" fill="#00ffaa" opacity="0.95">FIGHT</text>
+  <!-- Sparks -->
+  <circle cx="120" cy="140" r="3" fill="#ffdd00" opacity="0.9"/>
+  <circle cx="392" cy="160" r="4" fill="#00ffaa" opacity="0.9"/>
+  <circle cx="130" cy="380" r="3" fill="#00ffaa" opacity="0.7"/>
+  <circle cx="385" cy="355" r="3.5" fill="#ffdd00" opacity="0.85"/>
+</svg>

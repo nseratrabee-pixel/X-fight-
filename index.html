@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>XFight</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#00ffaa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="XFight">
+<meta name="mobile-web-app-capable" content="yes">
+</head>
+<body>
+
+<!-- مساحة اللعبة ثلاثية الأبعاد -->
+<div id="game-container"></div>
+
+<!-- ============ TOP HUD ============ -->
+<div id="hud-top">
+  <div class="fighter-hud left" id="hud-p2">
+    <div class="hud-row">
+      <div class="portrait red" id="p2-portrait">🥷</div>
+      <div class="fighter-name" id="p2-name">الظل</div>
+    </div>
+        <div class="bars">
+      <div class="bar-wrap hp-wrap">
+        <div class="bar hp-red" id="p2-hp" style="width:100%"></div>
+        <span class="hp-percent" id="p2-hp-percent">100%</span>
+      </div>
+      <div class="bar-wrap en-wrap"><div class="bar en-orange" id="p2-en" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div id="hud-center">
+    <div class="timer-row">
+      <button class="mini-btn" id="mic-btn" title="مايك">🎤</button>
+      <div class="timer-circle" id="timer">60</div>
+      <button class="mini-btn" id="speaker-btn" title="كتم/تشغيل الصوت">🔊</button>
+    </div>
+           <div class="stage-badge">
+      <span class="stage-badge-icon">⚡</span>
+      <span class="room-status" id="room-status">المرحلة 1</span>
+    </div>
+        <div id="hearts-display" style="display:none; font-size:16px; letter-spacing:2px; text-shadow:0 0 8px #f43; margin-top:4px; align-items:center; gap:6px;">
+      <span id="hearts-emojis"></span>
+      <button id="btn-ad-heart-battle" style="background:rgba(255,100,0,0.45); border:1px solid #f80; border-radius:8px; color:#fff; font-size:11px; padding:2px 7px; cursor:pointer; font-family:inherit; font-weight:800;">🎬 +1❤️</button>
+    </div>
+  </div>
+  </div>
+
+  <div class="fighter-hud right" id="hud-p1">
+    <div class="hud-row">
+      <div class="fighter-name" id="p1-name">أوس</div>
+      <div class="portrait" id="p1-portrait">👤</div>
+    </div>
+        <div class="bars">
+      <div class="bar-wrap hp-wrap">
+        <div class="bar hp-green" id="p1-hp" style="width:100%"></div>
+        <span class="hp-percent" id="p1-hp-percent">100%</span>
+      </div>
+      <div class="bar-wrap en-wrap"><div class="bar en-green" id="p1-en" style="width:0%"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Camera Drag Area (right half, battle only) ============ -->
+<div id="camera-drag-area"></div>
+
+<!-- ============ BOTTOM CONTROLS (PUBG-style) ============ -->
+<div id="controls" dir="ltr">
+  <div class="joystick-zone" id="joystick-zone">
+    <div class="joystick-base" id="joystick-base">
+      <div class="joystick-knob" id="joystick-knob"></div>
+    </div>
+  </div>
+  <div class="action-pad">
+    <button class="act-btn" id="btn-block">صد</button>
+    <button class="act-btn" id="btn-jump">قفز</button>
+    <button class="act-btn" id="btn-kick">ركلة</button>
+    <button class="act-btn" id="btn-punch">لكمة</button>
+    <button class="act-btn special" id="btn-special">ضربة خاصة</button>
+  </div>
+</div>
+
+<!-- ============ WELCOME / REGISTER ============ -->
+<div class="screen hidden" id="welcome-screen">
+    <h1 class="game-title">XFight</h1>
+  <div class="hint-text" style="margin-bottom:10px;">مرحباً بك! سجّل للبدء</div>
+  <input class="text-input" id="reg-name" type="text" placeholder="اسم اللاعب" maxlength="20" autocomplete="off">
+  <input class="text-input" id="reg-phone" type="tel" placeholder="رقم الهاتف" maxlength="15" inputmode="tel">
+  <div class="hint-text" style="margin-top:14px;">اختر مقاتلك المجاني:</div>
+  <div class="fighter-choice-grid" id="fighter-choice-grid"></div>
+  <button class="menu-btn gold" id="btn-register" style="margin-top:12px;">ابدأ اللعب! 🥊</button>
+</div>
+
+<!-- ============ MAIN MENU ============ -->
+<div class="screen" id="menu-screen">
+  <div class="player-info-bar">
+    <span class="player-info-name" id="player-info-name">لاعب</span>
+    <span class="player-info-id" id="player-info-id">ID: -----</span>
+  </div>
+  <h1 class="game-title">XFight</h1>
+  <div class="subtitle">XFIGHT 3D</div>
+  <div class="menu-stats">
+    <div class="gold-display" id="gold-display">0</div>
+    <div class="hearts-menu" id="hearts-menu">❤️ ×7</div>
+  </div>
+  <button class="menu-btn" id="btn-campaign">⚔️ ابدأ اللعبة</button>
+  <button class="menu-btn gold" id="btn-watch-ad-heart" style="border-color:#f80;background:linear-gradient(135deg,rgba(255,100,0,0.2),rgba(255,180,0,0.15));">🎬 مشاهدة إعلان (+1 ❤️)</button>
+  <button class="menu-btn" id="btn-create-room">🌐 إنشاء غرفة تحدي</button>
+  <button class="menu-btn" id="btn-join-room">🚪 انضمام لغرفة</button>
+    <button class="menu-btn gold" id="btn-shop">🏪 متجر المقاتلين</button>
+  <button class="menu-btn" id="btn-profile">👤 الملف الشخصي</button>
+  <button class="menu-btn small" id="btn-clear-save" style="opacity:0.5;font-size:11px;">🗑 مسح الحفظ</button>
+</div>
+
+<!-- ============ PROFILE ============ -->
+<div class="screen hidden" id="profile-screen">
+  <div class="screen-header" style="justify-content:center;">
+    <button class="back-btn" id="profile-back">↩ رجوع</button>
+  </div>
+  <h2 style="color:#0fa;">👤 الملف الشخصي</h2>
+  <div class="hint-text" style="margin-bottom:6px;">ID: <span id="prof-id-display" style="color:#fc4;font-weight:900;">---</span></div>
+  <input class="text-input" id="prof-name" type="text" placeholder="الاسم" maxlength="20" autocomplete="off">
+  <input class="text-input" id="prof-phone" type="tel" placeholder="رقم الهاتف" maxlength="15" inputmode="tel">
+  <input class="text-input" id="prof-age" type="number" placeholder="العمر" maxlength="3" min="1" max="120">
+  <button class="menu-btn gold" id="btn-save-profile" style="margin-top:8px;">💾 حفظ</button>
+</div>
+
+<!-- ============ SHOP ============ -->
+<div class="screen hidden" id="shop-screen">
+  <div class="screen-header">
+    <button class="back-btn" id="shop-back">↩ رجوع</button>
+    <div class="gold-display" id="shop-gold">0</div>
+  </div>
+  <h2 style="color:#0fa;">🏪 متجر المقاتلين</h2>
+  <div class="shop-grid" id="shop-grid"></div>
+  <div class="shop-grid" style="margin-top:8px;">        <div class="shop-card">
+      <div style="font-size:26px;">❤️</div>
+      <div style="font-weight:800;">تطوير الصحة</div>
+      <div id="hp-level" style="color:#fc4;font-weight:700;">المستوى 1</div>
+      <button class="shop-btn" id="btn-upgrade-hp">ترقية (500 🪙)</button>
+    </div>
+    <div class="shop-card">
+      <div style="font-size:26px;">💖</div>
+      <div style="font-weight:800;">القلوب</div>
+      <div id="hearts-count" style="color:#fc4;font-weight:700;">5 / 5</div>
+      <div id="heart-regen-timer" style="font-size:11px; color:#8af;">ممتلئة</div>
+      <button class="shop-btn" id="btn-buy-heart">شراء قلب (500 🪙)</button>
+    </div>
+  </div>
+    <div class="shop-card">
+      <div style="font-size:26px;">⚔️</div>
+      <div style="font-weight:800;">تطوير الهجوم</div>
+      <div id="atk-level" style="color:#fc4;font-weight:700;">المستوى 1</div>
+      <button class="shop-btn" id="btn-upgrade-atk">ترقية (500 🪙)</button>
+    </div>
+    <div class="shop-card">
+      <div style="font-size:26px;">❤️</div>
+      <div style="font-weight:800;">تطوير الصحة</div>
+      <div id="hp-level" style="color:#fc4;font-weight:700;">المستوى 1</div>
+      <button class="shop-btn" id="btn-upgrade-hp">ترقية (500 🪙)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CREATE ROOM ============ -->
+<div class="screen hidden" id="create-room-screen">
+  <div class="screen-header" style="justify-content:center;">
+    <button class="back-btn" id="create-back">↩ رجوع</button>
+  </div>
+  <h2 style="color:#0fa;">🌐 إنشاء غرفة تحدي</h2>
+  <div class="hint-text">شارك هذا الكود مع صديقك للاتصال</div>
+  <div class="room-id-display" id="room-id-display">----</div>
+  <button class="menu-btn" id="btn-copy-code">📋 نسخ الكود</button>
+  <div class="status-text" id="create-status">جاري إنشاء الغرفة...</div>
+</div>
+
+<!-- ============ JOIN ROOM ============ -->
+<div class="screen hidden" id="join-room-screen">
+  <div class="screen-header" style="justify-content:center;">
+    <button class="back-btn" id="join-back">↩ رجوع</button>
+  </div>
+  <h2 style="color:#0fa;">🚪 انضمام لغرفة</h2>
+  <div class="hint-text">أدخل كود الغرفة (4 أرقام)</div>
+  <input class="room-id-input" id="join-input" type="tel" maxlength="4" placeholder="----" inputmode="numeric">
+  <button class="menu-btn" id="btn-join-submit">اتصال</button>
+  <div class="status-text" id="join-status"></div>
+</div>
+
+<!-- ============ RESULT BANNER ============ -->
+<div class="result-banner hidden" id="result-banner">
+  <div class="result-title" id="result-title">فوز!</div>
+  <div class="result-sub" id="result-sub"></div>
+  <div class="result-btns">
+    <button class="menu-btn gold" id="btn-ad-double" style="display:none;">📺 شاهد إعلان لمضاعفة الذهب 2x</button>
+    <button class="menu-btn red" id="btn-ad-continue" style="display:none;">📺 شاهد إعلان للاستمرار - حياة إضافية</button>
+    <button class="menu-btn" id="btn-result-next">➡ متابعة</button>
+    <button class="menu-btn" id="btn-result-menu">🏠 القائمة الرئيسية</button>
+  </div>
+</div>
+<!-- ============ Floating Back Button ============ -->
+<button id="floating-back-btn" class="floating-back-btn hidden">⬅️ رجوع</button>
+
+<!-- ============ Music Toggle (top-right) ============ -->
+<button id="music-toggle-btn" class="music-toggle-btn" title="الموسيقى">🔊</button>
+
+<!-- ============ Continue Prompt (بعد KO) ============ -->
+<div class="continue-prompt hidden" id="continue-prompt">
+  <div class="continue-text" id="continue-text">🎉 فوز!</div>
+  <button class="menu-btn gold" id="btn-continue-to-result">متابعة للنتيجة ➡</button>
+</div>
+
+<!-- ============ No Hearts Modal ============ -->
+<div class="modal hidden" id="no-hearts-modal">
+  <div class="modal-content">
+    <h3>💔 لا توجد قلوب!</h3>
+    <p>لديك 0 من 7 قلوب. اختر:</p>
+    <button class="menu-btn" id="btn-wait-heart" style="min-width:auto;width:100%;">⏳ انتظار (30 دقيقة للقلب)</button>
+    <button class="menu-btn gold" id="btn-watch-ad-heart-modal" style="min-width:auto;width:100%;">🎬 مشاهدة إعلان (+1 ❤️)</button>
+    <button class="menu-btn red small" id="btn-close-hearts-modal" style="min-width:auto;width:100%;">إغلاق</button>
+  </div>
+</div>
+
+<!-- إشعار عائم -->
+<div id="status-toast"></div>
+
+
+<!-- شريط إعلان سفلي -->
+<div id="ad-banner-slot">إعلان — Ad Banner</div>
+
+<!-- ============ LIBRARIES (CDN) ============ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<!-- ============ GAME SCRIPTS ============ -->
+<script src="config.js"></script>
+<!-- الملفات التالية ستُضاف في المراحل القادمة: -->
+<script src="audio.js"></script>
+<script src="scene.js"></script>
+<script src="fighter.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+<script src="multiplayer.js"></script>
+
+<!-- PWA Service Worker -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('✓ SW registered:', reg.scope))
+      .catch(err => console.warn('SW failed:', err));
+  });
+}
+</script>
+
+</body>
+</html>
