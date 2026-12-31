@@ -1,5 +1,5 @@
 /* ================================================
-   Aws Fight 3D — المرحلة 4: القتال الكامل
+   Aws Fight 3D — المرحلة 4: القتال الكامل (محدّث)
    ================================================ */
 
 // ============ حالة اللعبة ============
@@ -28,7 +28,13 @@ function setSave(data) {
     localStorage.setItem(GAME_CONST.STORAGE_KEY, JSON.stringify(data));
   } catch(e) {}
 }
-function getCurrentFighter() { return getSave().currentFighter || 'aws'; }
+function getCurrentFighter() {
+  const saved = getSave().currentFighter;
+  if (saved && FIGHTERS_DATA[saved] && !FIGHTERS_DATA[saved].lockedLegacy) {
+    return saved;
+  }
+  return 'aws_legend';
+}
 function getUpgradeHp() { return getSave().upgradeHp || 1; }
 function getUpgradeAtk() { return getSave().upgradeAtk || 1; }
 
@@ -46,9 +52,13 @@ Fighter.prototype.takeDamage = function(amount, blocked) {
   this.hitFlash = 0.2;
 
   if (!blocked && !this.ko) {
-    this.state = 'hit';
-    this.stateTime = 0;
-    this.attackCd = Math.max(this.attackCd || 0, 0.3);
+    if (typeof this.triggerHurt === 'function') {
+      this.triggerHurt();
+    } else {
+      this.state = 'hit';
+      this.stateTime = 0;
+    }
+    this.attackCd = Math.max(this.attackCd || 0, 0.25);
   }
 
   if (this.hp <= 0) {
@@ -56,6 +66,7 @@ Fighter.prototype.takeDamage = function(amount, blocked) {
     this.state = 'ko';
     this.stateTime = 0;
     this.vx = 0;
+    this.vz = 0;
   }
   return amount;
 };
@@ -69,12 +80,16 @@ Fighter.prototype.checkHit = function() {
 
   const myX = this.root.position.x;
   const enemyX = enemy.root.position.x;
-  const dist = Math.abs(enemyX - myX);
-  const dir = enemyX > myX ? 1 : -1;
+  const myZ = this.root.position.z || 0;
+  const enemyZ = enemy.root.position.z || 0;
+
+  const dx = Math.abs(enemyX - myX);
+  const dz = Math.abs(enemyZ - myZ);
+  const dir = enemyX >= myX ? 1 : -1;
   if (dir !== this.facing) return;
 
-  const range = this.state === 'punch' ? 2.2 : 2.6;
-  if (dist > range) return;
+  const range = this.state === 'punch' ? 2.4 : 2.8;
+  if (dx > range || dz > 1.6) return;
 
   this.hitDone = true;
   const blocked = enemy.blocking;
@@ -88,31 +103,31 @@ Fighter.prototype.checkHit = function() {
   this.energy = Math.min(GAME_CONST.MAX_ENERGY,
     (this.energy || 0) + (blocked ? GAME_CONST.ENERGY_ON_BLOCK : GAME_CONST.ENERGY_ON_HIT));
 
-  const hitPos = new THREE.Vector3(enemyX, 1.5, 0);
+  const hitPos = new THREE.Vector3(enemyX, 1.5, enemyZ);
+  const accent = enemy.config.accentColor || 0x00ff88;
 
   if (blocked) {
-        spawnShockwave(hitPos, 0xffdd00, 1.2);
-    spawnSparks(hitPos, accent, 22);
-    spawnSparks(hitPos, 0xffdd00, 14);
+    spawnShockwave(hitPos, 0xffdd00, 1.2);
+    spawnSparks(hitPos, accent, 18);
+    spawnSparks(hitPos, 0xffdd00, 12);
     spawnDamageNumber(hitPos.clone().setY(2.3), 'صد!', '#88ccff');
     playSound('block');
   } else {
-    const accent = enemy.config.accentColor;
     spawnShockwave(hitPos, 0xffdd00, 1.0);
     spawnSparks(hitPos, accent, 14);
     spawnSparks(hitPos, 0xffdd00, 6);
-    // 🎨 أحمر/ذهبي حسب قوة الضربة
-    const dmgColor = actual >= 40 ? '#ffdd00' : '#ff4444';
+    const dmgColor = actual >= 35 ? '#ffdd00' : '#ff4444';
     spawnDamageNumber(hitPos.clone().setY(2.4), `-${actual}!`, dmgColor);
     if (typeof triggerShake === 'function') triggerShake(0.4);
     playSound('hit');
 
-        this.combo = (this.combo || 0) + 1;
-    this.comboTimer = 2.2;
+    this.combo = (this.combo || 0) + 1;
+    this.comboTimer = 2.4;
     if (this.combo >= 2) {
       showComboBanner(`${this.combo}x ضربة متتالية!`);
-      if (this.combo === 2 && typeof announce === 'function') {
-        announce('ضربة متتالية!', { rate: 1.3, pitch: 1.15 });
+      if (typeof announce === 'function') {
+        if (this.combo === 2) announce('ضربة متتالية!', { rate: 1.3, pitch: 1.15 });
+        else if (this.combo === 4) announce('يا له من هجوم!', { rate: 1.25, pitch: 1.2 });
       }
     }
     if (actual >= 30 && typeof announce === 'function') {
@@ -133,6 +148,9 @@ Fighter.prototype.triggerSpecial = function() {
   spawnShockwave(pos.clone(), this.config.accentColor, 1.4);
   if (typeof triggerShake === 'function') triggerShake(0.6);
   playSound('special');
+  if (typeof announce === 'function') {
+    announce('ضربة خاصة!', { rate: 1.25, pitch: 1.2 });
+  }
 };
 
 Fighter.prototype.update = function(dt, inputs) {
@@ -148,9 +166,9 @@ Fighter.prototype.update = function(dt, inputs) {
   if (this.comboTimer <= 0) this.combo = 0;
 
   // منع الضربة الخاصة بدون طاقة
-  let eff = inputs;
-  if (inputs.special && (this.energy || 0) < GAME_CONST.MAX_ENERGY) {
-    eff = Object.assign({}, inputs, { special: false });
+  let eff = inputs || {};
+  if (eff.special && (this.energy || 0) < GAME_CONST.MAX_ENERGY) {
+    eff = Object.assign({}, eff, { special: false });
   }
 
   const prevState = this.state;
@@ -162,12 +180,29 @@ Fighter.prototype.update = function(dt, inputs) {
     this.triggerSpecial();
   }
 
+  // اندفاع تلقائي خفيف نحو الخصم أثناء الهجوم (Lunge)
+  if ((this.state === 'punch' || this.state === 'kick') && this.stateTime < 0.14) {
+    if (typeof game !== 'undefined' && game.fighters && game.fighters.length >= 2) {
+      const enemy = game.fighters[0] === this ? game.fighters[1] : game.fighters[0];
+      if (enemy && !enemy.ko) {
+        const dx = enemy.root.position.x - this.root.position.x;
+        const dz = (enemy.root.position.z || 0) - (this.root.position.z || 0);
+        if (Math.abs(dx) > 1.3 && Math.abs(dx) < 3.6) {
+          this.root.position.x += Math.sign(dx) * 6.5 * dt;
+        }
+        if (Math.abs(dz) > 0.2 && Math.abs(dz) < 2.5) {
+          this.root.position.z += Math.sign(dz) * 4.5 * dt;
+        }
+      }
+    }
+  }
+
   // كشف الإصابة
-  if (this.state === 'punch' && this.stateTime < 0.18) this.checkHit();
-  else if (this.state === 'kick' && this.stateTime < 0.22) this.checkHit();
+  if (this.state === 'punch' && this.stateTime < 0.2) this.checkHit();
+  else if (this.state === 'kick' && this.stateTime < 0.24) this.checkHit();
 
   // إنهاء حالة الإصابة
-  if (this.state === 'hit' && this.stateTime > 0.22) {
+  if (this.state === 'hit' && this.stateTime > 0.24) {
     this.state = 'idle';
     this.stateTime = 0;
   }
@@ -182,7 +217,7 @@ function spawnShockwave(pos, color, scale) {
   });
   const ring = new THREE.Mesh(geo, mat);
   ring.position.copy(pos);
-  ring.position.z = -0.3;
+  ring.position.z = (pos.z || 0) - 0.2;
   scene.add(ring);
   game.effects.push({
     mesh: ring, life: 0, maxLife: 0.55, scale,
@@ -285,7 +320,7 @@ function createProjectile(pos, dir, color, damage, owner) {
 
   game.projectiles.push({
     mesh, dir, damage, color, owner,
-    life: 0, maxLife: 2.5, vx: dir * 12
+    life: 0, maxLife: 2.5, vx: dir * 13
   });
 }
 
@@ -305,7 +340,8 @@ function updateProjectiles(dt) {
     if (enemy && !enemy.ko) {
       const dx = enemy.root.position.x - p.mesh.position.x;
       const dy = Math.abs(p.mesh.position.y - (enemy.y + 1.5));
-      if (Math.abs(dx) < 1.3 && dy < 1.6) {
+      const dz = Math.abs((enemy.root.position.z || 0) - (p.mesh.position.z || 0));
+      if (Math.abs(dx) < 1.4 && dy < 1.6 && dz < 1.8) {
         const actual = enemy.takeDamage(p.damage, false);
         spawnShockwave(p.mesh.position.clone(), p.color, 1.3);
         spawnSparks(p.mesh.position.clone(), p.color, 16);
@@ -331,78 +367,120 @@ function updateProjectiles(dt) {
   }
 }
 
-// ============ الذكاء الاصطناعي ============
+// ============ الذكاء الاصطناعي البشري المطارد (Human-like AI) ============
 function getAIInputs(ai, player, dt) {
   const inputs = {
-    left: false, right: false, jump: false,
+    left: false, right: false, up: false, down: false, jump: false,
     punch: false, kick: false, block: false, special: false
   };
   if (!player || player.ko || ai.ko) return inputs;
 
   const cfg = game.enemyConfig || STAGES[0];
   const dx = player.root.position.x - ai.root.position.x;
-  const dist = Math.abs(dx);
-  const dir = dx >= 0 ? 1 : -1;
+  const dz = (player.root.position.z || 0) - (ai.root.position.z || 0);
+  const distX = Math.abs(dx);
+  const distZ = Math.abs(dz);
+  const dirX = dx >= 0 ? 1 : -1;
+  const dirZ = dz >= 0 ? 1 : -1;
 
   if (!ai._ai) {
-    ai._ai = { timer: 0, action: 'idle', moveDir: 0, blockTimer: 0 };
+    ai._ai = {
+      timer: 0,
+      action: 'chase',
+      comboQueue: [],
+      blockTimer: 0,
+      strafeDir: 0
+    };
   }
   const st = ai._ai;
   st.timer -= dt;
   st.blockTimer = Math.max(0, st.blockTimer - dt);
 
-  const aggression = ai.isBoss ? 1.4 : 1.0;
-  const delay = (cfg.aiDelay || 0.8) / aggression;
+  const aggression = ai.isBoss ? 1.45 : (1.0 + Math.min(0.4, (game.stage || 1) * 0.01));
+  const baseDelay = Math.max(0.18, (cfg.aiDelay || 0.55) / aggression);
 
-  if (st.timer <= 0) {
-    st.timer = delay * (0.7 + Math.random() * 0.6);
-
-    if (dist > 3.0) {
-      st.action = 'walk';
-      st.moveDir = dir;
-    } else if (dist < 2.4) {
-      const r = Math.random();
-      if (ai.energy >= GAME_CONST.MAX_ENERGY && r < 0.18 * aggression) {
-        st.action = 'special';
-      } else if (r < 0.45) {
-        st.action = 'punch';
-      } else if (r < 0.72) {
-        st.action = 'kick';
-      } else if (r < 0.88) {
-        st.action = 'block';
-        st.blockTimer = 0.4 + Math.random() * 0.4;
-      } else {
-        st.action = 'retreat';
-        st.moveDir = -dir;
-      }
-    } else {
-      st.action = 'walk';
-      st.moveDir = dir;
+  // 1) رد فعل ذكي: الصد الفوري عند هجوم اللاعب عن قرب
+  const playerAttacking = (player.state === 'punch' || player.state === 'kick' || player.state === 'special');
+  if (playerAttacking && distX < 2.8 && distZ < 1.5 && st.blockTimer <= 0) {
+    const blockChance = ai.isBoss ? 0.55 : Math.min(0.45, 0.2 + (game.stage || 1) * 0.008);
+    if (Math.random() < blockChance) {
+      st.blockTimer = 0.35 + Math.random() * 0.25;
+      st.comboQueue = [];
     }
   }
 
-  if (st.action === 'walk') {
-    if (st.moveDir > 0) inputs.right = true;
-    else inputs.left = true;
-  } else if (st.action === 'punch') {
-    inputs.punch = true;
-    st.action = 'idle';
-  } else if (st.action === 'kick') {
-    inputs.kick = true;
-    st.action = 'idle';
-  } else if (st.action === 'special') {
-    inputs.special = true;
-    st.action = 'idle';
-  } else if (st.action === 'block') {
-    st.blockTimer = Math.max(st.blockTimer, 0.3);
-    st.action = 'idle';
-  } else if (st.action === 'retreat') {
-    if (st.moveDir > 0) inputs.right = true;
-    else inputs.left = true;
-    st.action = 'idle';
+  // 2) تنفيذ سلسلة الكومبو المجدولة
+  if (st.comboQueue.length > 0 && st.timer <= 0) {
+    const nextMove = st.comboQueue.shift();
+    st.action = nextMove;
+    st.timer = 0.26;
+  } else if (st.timer <= 0) {
+    st.timer = baseDelay * (0.65 + Math.random() * 0.5);
+
+    // مطاردة مستمرة في X و Z
+    if (distX > 2.2 || distZ > 0.9) {
+      st.action = 'chase';
+      st.strafeDir = Math.random() < 0.25 ? (Math.random() < 0.5 ? 1 : -1) : 0;
+    } else {
+      // في مدى القتال القريب: اختيار هجوم أو كومبو بشري
+      const r = Math.random();
+      if (ai.energy >= GAME_CONST.MAX_ENERGY && r < 0.28 * aggression) {
+        st.action = 'special';
+      } else if (r < 0.35) {
+        // كومبو: لكمة -> لكمة -> ركلة
+        st.action = 'punch';
+        st.comboQueue = ['punch', 'kick'];
+        st.timer = 0.25;
+      } else if (r < 0.62) {
+        // كومبو: ركلة -> لكمة
+        st.action = 'kick';
+        st.comboQueue = ['punch'];
+        st.timer = 0.28;
+      } else if (r < 0.82) {
+        st.action = Math.random() < 0.5 ? 'punch' : 'kick';
+      } else if (r < 0.93) {
+        st.blockTimer = 0.35 + Math.random() * 0.3;
+        st.action = 'idle';
+      } else {
+        st.action = 'evade';
+      }
+    }
   }
 
-  if (st.blockTimer > 0) inputs.block = true;
+  // تطبيق الحركة والأوامر
+  if (st.blockTimer > 0) {
+    inputs.block = true;
+    return inputs;
+  }
+
+  if (st.action === 'chase') {
+    if (distX > 1.7) {
+      if (dirX > 0) inputs.right = true;
+      else inputs.left = true;
+    }
+    if (distZ > 0.45) {
+      if (dirZ > 0) inputs.down = true;
+      else inputs.up = true;
+    } else if (st.strafeDir !== 0 && distX < 3.5) {
+      if (st.strafeDir > 0) inputs.down = true;
+      else inputs.up = true;
+    }
+  } else if (st.action === 'evade') {
+    if (dirX > 0) inputs.left = true;
+    else inputs.right = true;
+    if (Math.random() < 0.3) inputs.jump = true;
+    st.action = 'chase';
+  } else if (st.action === 'punch') {
+    inputs.punch = true;
+    st.action = 'chase';
+  } else if (st.action === 'kick') {
+    inputs.kick = true;
+    st.action = 'chase';
+  } else if (st.action === 'special') {
+    inputs.special = true;
+    st.action = 'chase';
+  }
+
   return inputs;
 }
 
@@ -465,23 +543,22 @@ function clearBattle() {
     }
   });
   game.effects = [];
-
   game.battleEnded = false;
 }
+
 function hideAllScreensNow() {
   ['menu-screen', 'shop-screen', 'create-room-screen', 'join-room-screen',
    'welcome-screen', 'profile-screen', 'result-banner', 'continue-prompt',
-   'no-hearts-modal'].forEach(id => {
+   'no-hearts-modal', 'stage-map-screen'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.add('hidden');
-      el.style.display = '';   // ⚠️ إعادة تصفير inline style دائماً
+      el.style.display = '';
     }
   });
 }
 
 function startCampaignBattle(stageNum) {
-  // فحص القلوب
   if (typeof getHearts === 'function' && getHearts() <= 0) {
     if (typeof fighterToast === 'function') {
       fighterToast('😔 لا توجد قلوب - انتظر التجديد أو اشترِ من المتجر');
@@ -509,43 +586,43 @@ function startCampaignBattle(stageNum) {
   game.timer = GAME_CONST.ROUND_TIME;
   game.time = 0;
 
-  // حفظ التقدم
   const save = getSave();
   if (stageNum > (save.maxStage || 1)) {
     save.maxStage = Math.min(100, stageNum);
     setSave(save);
   }
 
-      hideAllScreensNow();
-  // 🔒 إخفاء بالـ class فقط — لا نلمس style.display (يسبب تجميد النتيجة لاحقاً)
+  hideAllScreensNow();
   setTimeout(() => { if (typeof hideAllScreensNow === 'function') hideAllScreensNow(); }, 100);
   if (typeof setCameraOrbit === 'function') setCameraOrbit(false);
-  // تطبيق ثيم الحلبة حسب المرحلة
+
   const stageTheme = (STAGES[stageNum - 1] && STAGES[stageNum - 1].arenaTheme) || 'classic';
   if (typeof applyArenaTheme === 'function') applyArenaTheme(stageTheme);
 
-  // لاعب — مع اسم اللاعب المسجّل
-  const basePlayerCfg = FIGHTERS_DATA[getCurrentFighter()] || FIGHTERS_DATA.aws;
+  const curId = getCurrentFighter();
+  const basePlayerCfg = FIGHTERS_DATA[curId] || FIGHTERS_DATA.aws_legend;
   const playerName = (typeof getPlayerName === 'function' && getPlayerName()) || basePlayerCfg.name;
   const playerCfg = Object.assign({}, basePlayerCfg, { name: playerName });
-    const player = new Fighter(playerCfg, -2.5, 1);
-    
+  const player = new Fighter(playerCfg, -2.5, 1);
+
   player.isPlayer = true;
-  // 🏃 سرعة عالية جداً لاستجابة PUBG Mobile
-  player.speed = (playerCfg.speed || 5.5) * 2.0;
-  player.maxHp = 100 + ((getUpgradeHp() - 1) * GAME_CONST.UPGRADE_HP_PER_LEVEL);
+  player.speed = (playerCfg.speed || 5.8) * 2.0;
+  player.maxHp = 120 + ((getUpgradeHp() - 1) * GAME_CONST.UPGRADE_HP_PER_LEVEL);
   player.hp = player.maxHp;
   player.damageMult = 1 + ((getUpgradeAtk() - 1) * GAME_CONST.UPGRADE_DAMAGE_PER_LEVEL);
   player.energy = 0;
 
-  // عدو
   const stageCfg = STAGES[stageNum - 1];
+  const validKeys = Object.keys(FIGHTERS_DATA).filter(k => !FIGHTERS_DATA[k].lockedLegacy);
+  const fallbackPool = validKeys.length > 0 ? validKeys : ['aws_legend', 'zill_dark', 'gold'];
+
   let enemyCfg;
-  if (stageCfg.boss && stageCfg.bossStyle) {
+  if (stageCfg.boss && stageCfg.bossStyle && FIGHTERS_DATA[stageCfg.bossStyle] && !FIGHTERS_DATA[stageCfg.bossStyle].lockedLegacy) {
     enemyCfg = FIGHTERS_DATA[stageCfg.bossStyle];
   } else {
-    const keys = Object.keys(FIGHTERS_DATA).filter(k => k !== getCurrentFighter());
-    enemyCfg = FIGHTERS_DATA[keys[Math.floor(Math.random() * keys.length)]];
+    const enemyPool = fallbackPool.filter(k => k !== curId);
+    const pool = enemyPool.length > 0 ? enemyPool : fallbackPool;
+    enemyCfg = FIGHTERS_DATA[pool[Math.floor(Math.random() * pool.length)]];
   }
 
   const enemy = new Fighter(enemyCfg, 2.5, -1);
@@ -553,13 +630,12 @@ function startCampaignBattle(stageNum) {
   enemy.maxHp = stageCfg.hp;
   enemy.hp = stageCfg.hp;
   enemy.damageMult = stageCfg.damage;
-    enemy.speed = stageCfg.speed * 1.4;
+  enemy.speed = stageCfg.speed * 1.45;
   enemy.energy = 0;
   if (stageCfg.boss) enemy.root.scale.setScalar(0.85 * 1.25);
 
   game.fighters = [player, enemy];
 
-  // HUD
   document.getElementById('hud-top').style.display = 'flex';
   document.getElementById('controls').style.display = 'flex';
   document.getElementById('room-status').textContent =
@@ -575,27 +651,20 @@ function startCampaignBattle(stageNum) {
   document.getElementById('timer').textContent = GAME_CONST.ROUND_TIME;
   document.getElementById('timer').classList.remove('warn');
 
-  // إعادة تعيين المدخلات
   if (typeof demo !== 'undefined' && demo.inputs) {
     for (const k in demo.inputs) demo.inputs[k] = false;
   }
-
   if (typeof fighterToast === 'function') {
     fighterToast(`المرحلة ${stageNum}: ${stageCfg.name}`);
   }
-
-  // 🔄 استهلاك القلب الآن يحدث عند الخسارة فقط (في endBattle)
   if (typeof updateHeartsHUD === 'function') updateHeartsHUD();
-
-  // إعادة تعيين سحب الكاميرا
   if (typeof battleCameraDragAngle !== 'undefined') battleCameraDragAngle = 0;
 
-  // تفعيل منطقة سحب الكاميرا
   const cda = document.getElementById('camera-drag-area');
   if (cda) cda.classList.add('active');
 
-    if (typeof announce === 'function') {
-    announce('استعد!', { rate: 1.15, pitch: 1.25 });
+  if (typeof announce === 'function') {
+    announce(`${playerCfg.name} ضد ${enemyCfg.name}! استعد!`, { rate: 1.15, pitch: 1.2 });
   }
 
   setTimeout(() => {
@@ -605,7 +674,7 @@ function startCampaignBattle(stageNum) {
     game.running = true;
     playSound('click');
     if (typeof startBattleMusic === 'function') startBattleMusic();
-  }, 1400);
+  }, 1500);
 }
 
 function endBattle(reason) {
@@ -613,12 +682,11 @@ function endBattle(reason) {
   game.battleEnded = true;
   game.running = false;
 
-  // إيقاف الأنظمة بأمان
   try {
     if (typeof stopBattleMusic === 'function') stopBattleMusic();
     const cda = document.getElementById('camera-drag-area');
     if (cda) cda.classList.remove('active');
-  } catch(e) { console.warn('endBattle stop error:', e); }
+  } catch(e) {}
 
   const f0 = game.fighters[0];
   const f1 = game.fighters[1];
@@ -628,7 +696,6 @@ function endBattle(reason) {
   if (reason === 'timeout') playerWon = f0.hp >= f1.hp;
   else playerWon = (f1.hp <= 0 && f0.hp > 0);
 
-  // 🎙️ تعليق صوتي عند النهاية
   try {
     if (typeof announce === 'function') {
       if (reason === 'ko') {
@@ -644,7 +711,6 @@ function endBattle(reason) {
     }
   } catch(e) {}
 
-  // 🩸 القلب ينقص عند الخسارة فقط (الحملة)
   if (game.mode === 'campaign' && !playerWon) {
     try {
       if (typeof consumeHeart === 'function') consumeHeart();
@@ -652,7 +718,6 @@ function endBattle(reason) {
     } catch(e) {}
   }
 
-  // 🏆 فتح الزعماء عند إكمال 100
   if (game.mode === 'campaign' && playerWon && game.stage >= 100) {
     try {
       const save = getSave();
@@ -662,24 +727,20 @@ function endBattle(reason) {
 
   game.pendingResult = { won: playerWon, reason: reason };
 
-  // 🔒 أخفِ الـ continue-prompt نهائياً (تجاوزناه)
   try {
     const prompt = document.getElementById('continue-prompt');
     if (prompt) { prompt.classList.add('hidden'); prompt.style.display = 'none'; }
   } catch(e) {}
 
-  // 🎬 اترك لحظة KO (سقوط المقاتل) ثم أظهر النتيجة فوراً
   setTimeout(() => {
     try {
       finalizeResult();
     } catch(e) {
-      console.error('finalizeResult error:', e);
-      try { showResult(playerWon, 0); } catch(e2) { console.error('showResult error:', e2); }
+      try { showResult(playerWon, 0); } catch(e2) {}
     }
   }, 700);
 }
 
-// ============ الدالة التي تُظهر النتيجة النهائية بعد الضغط على "متابعة" ============
 function finalizeResult() {
   try {
     const prompt = document.getElementById('continue-prompt');
@@ -703,7 +764,6 @@ function finalizeResult() {
         if (sg) sg.textContent = save.gold;
         showResult(true, reward);
       } catch(e) {
-        console.error('finalizeResult camp error:', e);
         showResult(true, 0);
       }
     } else {
@@ -716,15 +776,13 @@ function finalizeResult() {
   if (typeof startMenuMusic === 'function') startMenuMusic();
 }
 
-
 function showResult(won, goldEarned) {
   const banner = document.getElementById('result-banner');
-  if (!banner) { console.error('❌ result-banner غير موجود'); return; }
+  if (!banner) return;
 
-  // ⚠️ أهم إصلاح: صفّر أي inline style يمنع الظهور
   banner.style.display = '';
   banner.classList.remove('hidden');
-  void banner.offsetHeight; // force reflow
+  void banner.offsetHeight;
 
   const title = document.getElementById('result-title');
   const sub = document.getElementById('result-sub');
@@ -768,37 +826,26 @@ function showMainMenu() {
   hideResult();
 }
 
-// ============ خطافات الإعلانات ============
 function showInterstitialAd() {
-  console.log('[AdMob] Interstitial ad would show here');
   return Promise.resolve();
 }
 
 function showRewardedAd(callback) {
-  console.log('[AdMob] Rewarded ad would show here (3s simulation)');
-  if (typeof fighterToast === 'function') {
-    fighterToast('📺 جاري تشغيل الإعلان...');
-  }
+  if (typeof fighterToast === 'function') fighterToast('📺 جاري تشغيل الإعلان...');
   setTimeout(() => {
-    if (typeof fighterToast === 'function') {
-      fighterToast('✓ اكتمل الإعلان!');
-    }
+    if (typeof fighterToast === 'function') fighterToast('✓ اكتمل الإعلان!');
     callback(true);
   }, 3000);
   return Promise.resolve();
 }
 
-// ============ الحلقة الرئيسية ============
 function updateGame(dt) {
-  // المؤثرات والمقذوفات تُحدّث دائماً (حتى بعد انتهاء المعركة)
   updateProjectiles(dt);
   updateEffects(dt);
 
   if (!game.running || game.paused) return;
 
   game.time += dt;
-
-  // المؤقت
   game.timer -= dt;
   if (game.timer <= 0) {
     game.timer = 0;
@@ -806,12 +853,10 @@ function updateGame(dt) {
   }
   updateTimerHUD();
 
-  // المقاتلون
   if (game.fighters[0] && game.fighters[1]) {
     const f0 = game.fighters[0];
     const f1 = game.fighters[1];
 
-    // مواجهة بعضهم
     if (!f0.ko && !f1.ko) {
       const dx = f1.root.position.x - f0.root.position.x;
       f0.facing = dx >= 0 ? 1 : -1;
@@ -821,31 +866,40 @@ function updateGame(dt) {
       f1.root.rotation.y = f1.facing * Math.PI / 2;
     }
 
+    const emptyInputs = {
+      left: false, right: false, up: false, down: false,
+      jump: false, punch: false, kick: false, block: false, special: false
+    };
     const playerInputs = (typeof demo !== 'undefined' && demo && demo.inputs)
       ? demo.inputs
-      : { left: false, right: false, jump: false, punch: false, kick: false, block: false, special: false };
+      : emptyInputs;
 
-            let inputs0, inputs1;
+    let inputs0 = emptyInputs;
+    let inputs1 = emptyInputs;
+
     if (game.mode === 'campaign') {
       inputs0 = playerInputs;
       inputs1 = getAIInputs(f1, f0, dt);
     } else if (game.mode === 'online' && typeof mp !== 'undefined' && mp) {
-      const emptyInputs = { left:false, right:false, up:false, down:false, jump:false, punch:false, kick:false, block:false, special:false };
+      if (mp.isHost) {
+        inputs0 = playerInputs;
+        inputs1 = mp.remoteInputs || emptyInputs;
+      } else {
+        inputs0 = mp.remoteInputs || emptyInputs;
+        inputs1 = playerInputs;
+      }
     } else {
       inputs0 = playerInputs;
-      inputs1 = {};
     }
+
     f0.update(dt, inputs0);
     f1.update(dt, inputs1);
-    
-    
 
     if (game.mode === 'online' && typeof onOnlineFrame === 'function') {
       onOnlineFrame(dt, f0, f1);
     }
 
     updateHUD(f0, f1);
-    
 
     if (!game.battleEnded && (f0.hp <= 0 || f1.hp <= 0)) {
       endBattle('ko');
@@ -853,9 +907,7 @@ function updateGame(dt) {
   }
 }
 
-// ============ ربط الأزرار ============
 function setupGameButtons() {
-  // زر "متابعة للنتيجة"
   const continueBtn = document.getElementById('btn-continue-to-result');
   if (continueBtn) {
     continueBtn.onclick = () => {
@@ -863,13 +915,12 @@ function setupGameButtons() {
       finalizeResult();
     };
   }
-  // زر الحملة → استئناف من آخر مرحلة
+
   const campaignBtn = document.getElementById('btn-campaign');
   if (campaignBtn) {
     campaignBtn.onclick = () => {
       playSound('click');
       if (typeof getHearts === 'function' && getHearts() <= 0) {
-        // 🩸 عرض Modal الخيارات
         const modal = document.getElementById('no-hearts-modal');
         if (modal) modal.classList.remove('hidden');
         return;
@@ -879,7 +930,6 @@ function setupGameButtons() {
     };
   }
 
-  // أزرار النتيجة
   const nextBtn = document.getElementById('btn-result-next');
   if (nextBtn) {
     nextBtn.onclick = () => {
@@ -888,10 +938,9 @@ function setupGameButtons() {
       const f0 = game.fighters[0];
       const f1 = game.fighters[1];
       const won = f1 && f1.hp <= 0 && f0 && f0.hp > 0;
-            if (won) {
+      if (won) {
         if (game.stage >= 100) showMainMenu();
         else {
-          // 📺 إعلان تلقائي كل 3 مراحل
           if (game.stage % 3 === 0 && typeof showInterstitialAd === 'function') {
             showInterstitialAd();
           }
@@ -915,7 +964,8 @@ function setupGameButtons() {
         startCampaignBattle(game.stage);
       }
     };
-   }
+  }
+
   const menuBtn = document.getElementById('btn-result-menu');
   if (menuBtn) {
     menuBtn.onclick = () => {
@@ -944,7 +994,8 @@ function setupGameButtons() {
         }
       });
     };
-  // 🩸 أزرار Modal "لا توجد قلوب"
+  }
+
   const waitHeartBtn = document.getElementById('btn-wait-heart');
   if (waitHeartBtn) {
     waitHeartBtn.onclick = () => {
@@ -982,7 +1033,6 @@ function setupGameButtons() {
       if (modal) modal.classList.add('hidden');
     };
   }
-  }
 
   const adContinueBtn = document.getElementById('btn-ad-continue');
   if (adContinueBtn) {
@@ -1013,7 +1063,5 @@ function setupGameButtons() {
   }
 }
 
-// تشغيل ربط الأزرار بعد fighter.js (الذي يستخدم setTimeout 0)
 setTimeout(setupGameButtons, 100);
-
-console.log('✓ المرحلة 4 جاهزة — القتال الكامل مفعّل');
+console.log('✓ المرحلة 4 جاهزة — القتال الكامل + AI مطارد + أونلاين مفعّل');
