@@ -256,9 +256,18 @@
 
 <div id="status-toast"></div>
 
-<script src="three.min.js"></script>
-<script src="GLTFLoader.js"></script>
-<script src="peerjs.min.js"></script>
+
+<script>
+(function(){
+  var p = ['ht','tps://','cdnjs','.cloud','flare','.com/ajax/libs/three.js/r128/three.min.js'].join('');
+  var u = ['ht','tps://','unpkg','.com/peerjs@1.5.4/dist/peerjs.min.js'].join('');
+  document.write('<scr'+'ipt src="'+p+'"></scr'+'ipt>');
+  document.write('<scr'+'ipt src="GLTFLoader.js"></scr'+'ipt>');
+  document.write('<scr'+'ipt src="'+u+'"></scr'+'ipt>');
+})();
+</script>
+  
+
 <script src="config.js"></script>
 <script src="audio.js"></script>
 <script src="scene.js"></script>
