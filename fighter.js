@@ -1,6 +1,7 @@
 /* ================================================
-   Aws Fight 3D — المرحلة 3: المقاتلون المُجسّمون
+   XFight 3D — المقاتلون المدرعون ونظام القتال الواقعي
    ================================================ */
+
 // ============ إنشاء لافتة اسم فوق المقاتل ============
 function createNameSprite(name, color) {
   const canvas = document.createElement('canvas');
@@ -8,8 +9,7 @@ function createNameSprite(name, color) {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  // خلفية بيضاوية داكنة
-  ctx.fillStyle = 'rgba(0,0,0,0.8)';
+  ctx.fillStyle = 'rgba(0,0,0,0.82)';
   ctx.beginPath();
   const r = 34, x = 10, y = 22, w = 492, h = 84;
   ctx.moveTo(x + r, y);
@@ -24,14 +24,12 @@ function createNameSprite(name, color) {
   ctx.closePath();
   ctx.fill();
 
-  // إطار ملون
   ctx.strokeStyle = color;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   ctx.stroke();
 
-  // النص
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 52px Cairo, Arial, sans-serif';
+  ctx.font = 'bold 50px Cairo, Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(name, 256, 64);
@@ -44,7 +42,8 @@ function createNameSprite(name, color) {
   sprite.renderOrder = 999;
   return sprite;
 }
-// ============ بناء نموذج مقاتل ============
+
+// ============ بناء نموذج مقاتل مدرع واقعي ============
 function createFighterModel(config) {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -52,182 +51,221 @@ function createFighterModel(config) {
 
   const accent = config.accentColor;
 
-  // ============ المواد ============
   const bodyMat = new THREE.MeshStandardMaterial({
     color: config.bodyColor,
-    metalness: 0.85,
-    roughness: 0.3
+    metalness: 0.88,
+    roughness: 0.25
   });
   const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x08080c,
-    metalness: 0.7,
-    roughness: 0.45
+    color: 0x07080c,
+    metalness: 0.75,
+    roughness: 0.4
+  });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4454,
+    metalness: 0.92,
+    roughness: 0.2
   });
   const accentMat = new THREE.MeshBasicMaterial({ color: accent });
   const accentGlowMat = new THREE.MeshStandardMaterial({
     color: accent,
     emissive: accent,
-    emissiveIntensity: 1.2,
-    metalness: 0.6,
-    roughness: 0.25
+    emissiveIntensity: 1.4,
+    metalness: 0.65,
+    roughness: 0.2
   });
   const accentMetalMat = new THREE.MeshStandardMaterial({
     color: accent,
-    metalness: 0.9,
-    roughness: 0.2
+    metalness: 0.92,
+    roughness: 0.18,
+    emissive: accent,
+    emissiveIntensity: 0.25
   });
 
   const parts = {};
 
-  // ============ الجذع (TORSO) ============
-  // torsoGroup.y = 1.91 → القدمين على الأرض y=0
+  // ============ الجذع المدرع (TORSO) ============
   const torsoGroup = new THREE.Group();
   torsoGroup.position.y = 1.91;
   body.add(torsoGroup);
   parts.torsoGroup = torsoGroup;
 
-  // الجذع الرئيسي
   const torso = new THREE.Mesh(
-    new THREE.BoxGeometry(0.85, 1.1, 0.42),
+    new THREE.BoxGeometry(0.88, 1.12, 0.44),
     bodyMat
   );
   torso.castShadow = true;
   torso.receiveShadow = true;
   torsoGroup.add(torso);
 
-  // لوح الصدر المتوهج
-  const chest = new THREE.Mesh(
-    new THREE.BoxGeometry(0.55, 0.4, 0.08),
+  // درع الصدر الأمامي المزدوج
+  for (const side of [-1, 1]) {
+    const pecPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.42, 0.1),
+      steelMat
+    );
+    pecPlate.position.set(side * 0.21, 0.22, 0.23);
+    pecPlate.rotation.y = side * 0.12;
+    pecPlate.castShadow = true;
+    torsoGroup.add(pecPlate);
+  }
+
+  // مفاعل الطاقة في الصدر
+  const chestCoreRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.13, 0.025, 8, 20),
+    accentMetalMat
+  );
+  chestCoreRing.position.set(0, 0.22, 0.28);
+  torsoGroup.add(chestCoreRing);
+
+  const chestCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 12, 12),
     accentGlowMat
   );
-  chest.position.set(0, 0.2, 0.24);
-  torsoGroup.add(chest);
-
-  // قلب الصدر (كرة صغيرة)
-  const chestCore = new THREE.Mesh(
-    new THREE.SphereGeometry(0.08, 8, 8),
-    accentMat
-  );
-  chestCore.position.set(0, 0.2, 0.3);
+  chestCore.position.set(0, 0.22, 0.29);
   torsoGroup.add(chestCore);
 
-  // لوح الظهر
+  // ألواح البطن المدرعة
+  for (let row = 0; row < 3; row++) {
+    const abPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.11, 0.08),
+      darkMat
+    );
+    abPlate.position.set(0, -0.08 - row * 0.13, 0.23);
+    torsoGroup.add(abPlate);
+  }
+
+  // درع الظهر والعمود الفقري المتوهج
   const backPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.35, 0.06),
-    accentMat
+    new THREE.BoxGeometry(0.56, 0.65, 0.1),
+    steelMat
   );
-  backPlate.position.set(0, 0.15, -0.24);
+  backPlate.position.set(0, 0.12, -0.24);
   torsoGroup.add(backPlate);
 
-  // ============ الرأس ============
+  const spineGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.75, 0.05),
+    accentGlowMat
+  );
+  spineGlow.position.set(0, 0.08, -0.29);
+  torsoGroup.add(spineGlow);
+
+  // ============ الرأس والخوذة القتالية ============
   const headGroup = new THREE.Group();
   headGroup.position.y = 0.85;
   torsoGroup.add(headGroup);
   parts.headGroup = headGroup;
 
-  // الرقبة
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.12, 0.15, 8),
+    new THREE.CylinderGeometry(0.11, 0.14, 0.18, 10),
     darkMat
   );
   headGroup.add(neck);
 
-  // الرأس
   const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.26, 16, 16),
+    new THREE.SphereGeometry(0.28, 18, 18),
     bodyMat
   );
-  head.position.y = 0.28;
+  head.position.y = 0.29;
   head.castShadow = true;
   headGroup.add(head);
 
-  // القناع / النظارة المتوهجة
+  const jawGuard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.16, 0.26),
+    steelMat
+  );
+  jawGuard.position.set(0, 0.18, 0.12);
+  headGroup.add(jawGuard);
+
   const visor = new THREE.Mesh(
-    new THREE.BoxGeometry(0.4, 0.09, 0.08),
+    new THREE.BoxGeometry(0.42, 0.09, 0.1),
     accentGlowMat
   );
-  visor.position.set(0, 0.3, 0.23);
+  visor.position.set(0, 0.31, 0.24);
   headGroup.add(visor);
 
-  // العينان (نقطتان متوهجتان)
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(0.03, 6, 6),
-      accentMat
-    );
-    eye.position.set(side * 0.11, 0.31, 0.26);
-    headGroup.add(eye);
-  }
+  const helmetCrest = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.14, 0.44),
+    accentMetalMat
+  );
+  helmetCrest.position.set(0, 0.56, -0.02);
+  headGroup.add(helmetCrest);
 
-  // ============ الذراعان ============
+  // ============ الذراعان المدرعتان ============
   function makeArm(side) {
     const shoulderGroup = new THREE.Group();
-    shoulderGroup.position.set(side * 0.56, 0.55, 0);
+    shoulderGroup.position.set(side * 0.58, 0.54, 0);
     torsoGroup.add(shoulderGroup);
 
-    // كتف مدرّع متوهج
     const pad = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 12, 12),
-      accentGlowMat
+      new THREE.SphereGeometry(0.24, 14, 14),
+      steelMat
     );
-    pad.scale.set(1, 0.85, 1);
+    pad.scale.set(1.05, 0.88, 1.05);
     pad.castShadow = true;
     shoulderGroup.add(pad);
 
-    // عضد
+    const padTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.06, 0.32),
+      accentGlowMat
+    );
+    padTrim.position.y = 0.08;
+    shoulderGroup.add(padTrim);
+
     const upperArm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.11, 0.55, 8),
+      new THREE.CylinderGeometry(0.14, 0.12, 0.55, 10),
       bodyMat
     );
     upperArm.position.y = -0.3;
     upperArm.castShadow = true;
     shoulderGroup.add(upperArm);
 
-    // مفصل الكوع
     const elbowGroup = new THREE.Group();
     elbowGroup.position.y = -0.58;
     shoulderGroup.add(elbowGroup);
 
-    // الكوع
     const elbow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.12, 8, 8),
-      darkMat
+      new THREE.SphereGeometry(0.13, 10, 10),
+      steelMat
     );
     elbowGroup.add(elbow);
 
-    // الساعد
     const forearm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.09, 0.5, 8),
+      new THREE.CylinderGeometry(0.12, 0.1, 0.5, 10),
       bodyMat
     );
     forearm.position.y = -0.25;
     forearm.castShadow = true;
     elbowGroup.add(forearm);
 
-    // واقي الساعد (Gauntlet)
     const gauntlet = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.14, 0.14, 8),
-      accentMat
+      new THREE.BoxGeometry(0.26, 0.28, 0.26),
+      steelMat
     );
     gauntlet.position.y = -0.32;
     elbowGroup.add(gauntlet);
 
-    // القبضة
+    const gauntletLine = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.05, 0.28),
+      accentGlowMat
+    );
+    gauntletLine.position.y = -0.32;
+    elbowGroup.add(gauntletLine);
+
     const fist = new THREE.Mesh(
-      new THREE.SphereGeometry(0.15, 10, 10),
-      bodyMat
+      new THREE.BoxGeometry(0.24, 0.24, 0.26),
+      accentMetalMat
     );
     fist.position.y = -0.58;
     fist.castShadow = true;
     elbowGroup.add(fist);
 
-    // هالة طاقة حول القبضة (تظهر عند اللكمة/الضربة الخاصة)
     const aura = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 12, 12),
+      new THREE.SphereGeometry(0.28, 12, 12),
       new THREE.MeshBasicMaterial({
         color: accent,
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.65,
         depthWrite: false
       })
     );
@@ -247,70 +285,91 @@ function createFighterModel(config) {
   parts.fistAuraL = armL.aura;
   parts.fistAuraR = armR.aura;
 
-  // ============ الخصر ============
+     // ============ الخصر والحزام ============
   const waist = new THREE.Mesh(
-    new THREE.BoxGeometry(0.75, 0.3, 0.38),
+    new THREE.BoxGeometry(0.76, 0.28, 0.4),
     darkMat
   );
   waist.position.y = -0.55;
   waist.castShadow = true;
   torsoGroup.add(waist);
 
-  // لوح خصر أمامي
   const waistPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.35, 0.18, 0.06),
-    accentMat
+    new THREE.BoxGeometry(0.32, 0.2, 0.08),
+    accentGlowMat
   );
-  waistPlate.position.set(0, -0.55, 0.21);
+  waistPlate.position.set(0, -0.55, 0.22);
   torsoGroup.add(waistPlate);
 
-  // ============ الساقان ============
+  // ============ الساقان المدرعتان ============
   function makeLeg(side) {
     const hipGroup = new THREE.Group();
     hipGroup.position.set(side * 0.24, -0.72, 0);
     torsoGroup.add(hipGroup);
 
-    // فخذ
     const thigh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.17, 0.15, 0.55, 8),
+      new THREE.CylinderGeometry(0.18, 0.15, 0.55, 10),
       bodyMat
     );
     thigh.position.y = -0.28;
     thigh.castShadow = true;
     hipGroup.add(thigh);
 
-    // مفصل الركبة
+    const thighGuard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.36, 0.24),
+      steelMat
+    );
+    thighGuard.position.set(side * 0.16, -0.26, 0);
+    hipGroup.add(thighGuard);
+
     const kneeGroup = new THREE.Group();
     kneeGroup.position.y = -0.55;
     hipGroup.add(kneeGroup);
 
-    // واقي الركبة
     const knee = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 10, 10),
-      accentMat
+      new THREE.BoxGeometry(0.24, 0.22, 0.26),
+      accentMetalMat
     );
     kneeGroup.add(knee);
 
-    // الساق
     const shin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.12, 0.5, 8),
+      new THREE.CylinderGeometry(0.15, 0.13, 0.5, 10),
       bodyMat
     );
     shin.position.y = -0.28;
     shin.castShadow = true;
     kneeGroup.add(shin);
 
-    // القدم
+    const shinGuard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.42, 0.08),
+      steelMat
+    );
+    shinGuard.position.set(0, -0.28, 0.13);
+    kneeGroup.add(shinGuard);
+
     const foot = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.14, 0.36),
+      new THREE.BoxGeometry(0.24, 0.16, 0.4),
       darkMat
     );
-    foot.position.set(0, -0.57, 0.08);
+    foot.position.set(0, -0.57, 0.09);
     foot.castShadow = true;
     foot.receiveShadow = true;
     kneeGroup.add(foot);
 
-    return { hipGroup, kneeGroup };
+    const footAura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.26, 10, 10),
+      new THREE.MeshBasicMaterial({
+        color: accent,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false
+      })
+    );
+    footAura.position.set(0, -0.55, 0.15);
+    footAura.visible = false;
+    kneeGroup.add(footAura);
+
+    return { hipGroup, kneeGroup, footAura };
   }
 
   const legL = makeLeg(-1);
@@ -319,125 +378,64 @@ function createFighterModel(config) {
   parts.hipR = legR.hipGroup;
   parts.kneeL = legL.kneeGroup;
   parts.kneeR = legR.kneeGroup;
+  parts.footAuraL = legL.footAura;
+  parts.footAuraR = legR.footAura;
 
-  // ============ إضافات حسب النمط (STYLE EXTRAS) ============
-  if (config.style === 'ninja') {
-    // قبعة النينجا
-    const hood = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.75),
-      darkMat
-    );
-    hood.position.y = 0.3;
-    headGroup.add(hood);
-
-    // قناع الوجه
-    const mask = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.2, 0.06),
-      darkMat
-    );
-    mask.position.set(0, 0.2, 0.24);
-    headGroup.add(mask);
-
-    // ألواح خصر جانبية (تنورة الساموراي)
-    const skirtL = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.35, 0.14),
-      darkMat
-    );
-    skirtL.position.set(-0.32, -0.85, 0);
-    torsoGroup.add(skirtL);
-
-    const skirtR = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.35, 0.14),
-      darkMat
-    );
-    skirtR.position.set(0.32, -0.85, 0);
-    torsoGroup.add(skirtR);
-
-  } else if (config.style === 'rock') {
-    // درع أثقل وأضخم
-    torso.scale.set(1.15, 1.05, 1.2);
-
-    // كتفان إضافيان كبيران
-    for (const side of [-1, 1]) {
-      const bigPad = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.18, 0.3),
-        accentMetalMat
-      );
-      bigPad.position.set(side * 0.66, 0.55, 0);
-      torsoGroup.add(bigPad);
-    }
-
-    // قبضات أكبر
-    armL.elbowGroup.children.forEach(c => {
-      if (Math.abs(c.position.y + 0.58) < 0.01) c.scale.setScalar(1.3);
-    });
-    armR.elbowGroup.children.forEach(c => {
-      if (Math.abs(c.position.y + 0.58) < 0.01) c.scale.setScalar(1.3);
-    });
-
-  } else if (config.style === 'gold') {
+  // ============ إضافات الشخصيات الاحترافية ============
+  if (config.style === 'gold') {
     const crown = new THREE.Mesh(
       new THREE.CylinderGeometry(0.26, 0.32, 0.16, 8),
       accentGlowMat
     );
-    crown.position.y = 0.56;
+    crown.position.y = 0.58;
     headGroup.add(crown);
 
     const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.4, 0.025, 8, 24),
+      new THREE.TorusGeometry(0.42, 0.028, 8, 24),
       new THREE.MeshBasicMaterial({ color: accent })
     );
-    halo.position.y = 0.75;
+    halo.position.y = 0.78;
     halo.rotation.x = Math.PI / 2;
     headGroup.add(halo);
 
-    const ornament = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.14, 0),
-      accentGlowMat
-    );
-    ornament.position.set(0, 0.2, 0.28);
-    torsoGroup.add(ornament);
+    // أجنحة درع ذهبية خلف الكتفين
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 0.14, 0.05),
+        accentMetalMat
+      );
+      wing.position.set(side * 0.45, 0.35, -0.28);
+      wing.rotation.z = side * 0.45;
+      wing.rotation.y = -side * 0.25;
+      torsoGroup.add(wing);
+    }
 
   } else if (config.style === 'dark_lord') {
-    // ============ زعيم الظلام: قرون + عيون حمراء + عباءة ============
-
-    // قرون
     for (const side of [-1, 1]) {
       const horn = new THREE.Mesh(
-        new THREE.ConeGeometry(0.09, 0.42, 6),
+        new THREE.ConeGeometry(0.1, 0.46, 6),
         new THREE.MeshStandardMaterial({
           color: 0x1a0010,
           metalness: 0.95,
           roughness: 0.2,
-          emissive: 0x440011,
-          emissiveIntensity: 0.35
+          emissive: 0x660011,
+          emissiveIntensity: 0.5
         })
       );
-      horn.position.set(side * 0.16, 0.6, -0.05);
+      horn.position.set(side * 0.17, 0.62, -0.05);
       horn.rotation.z = -side * 0.35;
       horn.rotation.x = -0.15;
       horn.castShadow = true;
       headGroup.add(horn);
     }
 
-    // عيون حمراء متوهجة
     visor.material = new THREE.MeshBasicMaterial({ color: 0xff0022 });
-    for (const side of [-1, 1]) {
-      const eyeGlow = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xff0022 })
-      );
-      eyeGlow.position.set(side * 0.11, 0.31, 0.27);
-      headGroup.add(eyeGlow);
-    }
-
-    // عباءة خلفية
     const cape = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.95, 1.55),
+      new THREE.PlaneGeometry(1.05, 1.6),
       new THREE.MeshStandardMaterial({
         color: 0x660000,
         emissive: 0xaa0000,
-        emissiveIntensity: 0.4,
+        emissiveIntensity: 0.45,
         side: THREE.DoubleSide,
         roughness: 0.85,
         metalness: 0.15
@@ -449,118 +447,36 @@ function createFighterModel(config) {
     torsoGroup.add(cape);
     parts.cape = cape;
 
-    // أشواك كتف
     for (const side of [-1, 1]) {
       const spike = new THREE.Mesh(
-        new THREE.ConeGeometry(0.1, 0.3, 6),
-        new THREE.MeshStandardMaterial({
-          color: 0x1a0010,
-          metalness: 0.9,
-          roughness: 0.3
-        })
+        new THREE.ConeGeometry(0.11, 0.34, 6),
+        accentMetalMat
       );
-      spike.position.set(side * 0.65, 0.78, 0);
+      spike.position.set(side * 0.66, 0.78, 0);
       spike.rotation.z = -side * 0.3;
       torsoGroup.add(spike);
     }
 
-  } else if (config.style === 'aws_legend') {
+  } else if (config.style === 'aws_legend' || config.style === 'cyber') {
     const crown = new THREE.Mesh(
-      new THREE.TorusGeometry(0.3, 0.04, 8, 20),
+      new THREE.TorusGeometry(0.32, 0.04, 8, 20),
       new THREE.MeshBasicMaterial({ color: 0x00ff88 })
     );
-    crown.position.y = 0.6;
+    crown.position.y = 0.62;
     crown.rotation.x = Math.PI / 2;
     headGroup.add(crown);
 
+    // شفرات طاقة على الساعدين
     for (const side of [-1, 1]) {
-      const sp = new THREE.Mesh(
-        new THREE.SphereGeometry(0.3, 12, 12),
-        new THREE.MeshBasicMaterial({
-          color: 0x00ff88, transparent: true, opacity: 0.55, depthWrite: false
-        })
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.45, 0.12),
+        accentGlowMat
       );
-      sp.position.set(side * 0.6, 0.55, 0);
-      torsoGroup.add(sp);
+      blade.position.set(side * 0.16, -0.3, -0.14);
+      (side === -1 ? parts.elbowL : parts.elbowR).add(blade);
     }
-  }
 
-  // ============ درع أوس الأخضر/الذهبي (يطبّق على cyber و aws_legend) ============
-  if (config.style === 'cyber' || config.style === 'aws_legend') {
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xffdd00,
-      metalness: 0.95,
-      roughness: 0.15,
-      emissive: 0xffaa00,
-      emissiveIntensity: 0.35
-    });
-    // إطار ذهبي على الكتفين
-    for (const side of [-1, 1]) {
-      const trim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.22, 0.028, 6, 16),
-        goldMat
-      );
-      trim.position.set(side * 0.56, 0.55, 0);
-      trim.rotation.x = Math.PI / 2;
-      torsoGroup.add(trim);
-    }
-    // حزام ذهبي
-    const belt = new THREE.Mesh(
-      new THREE.TorusGeometry(0.36, 0.035, 6, 20),
-      goldMat
-    );
-    belt.position.y = -0.55;
-    belt.rotation.x = Math.PI / 2;
-    torsoGroup.add(belt);
-    // شريط ذهبي على الصدر
-    const chestGold = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.035, 0.06),
-      goldMat
-    );
-    chestGold.position.set(0, 0.05, 0.25);
-    torsoGroup.add(chestGold);
-    // واقيات ركبة ذهبية
-    for (const side of [-1, 1]) {
-      const kneeGold = new THREE.Mesh(
-        new THREE.TorusGeometry(0.13, 0.022, 6, 14),
-        goldMat
-      );
-      kneeGold.position.set(side * 0.24, -1.27, 0);
-      kneeGold.rotation.x = Math.PI / 2;
-      torsoGroup.add(kneeGold);
-    }
-  }
-
-  // ============ تقوية توهج زعيم الظلام ============
-  if (config.style === 'dark_lord') {
-    // نواة حمراء متوهجة في الصدر
-    const core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.13, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0xff0022 })
-    );
-    core.position.set(0, 0.2, 0.28);
-    torsoGroup.add(core);
-    // خطوط حمراء متوهجة على الأطراف
-    const seamMat = new THREE.MeshBasicMaterial({ color: 0xff0022 });
-    const seamCoords = [
-      [ 0,  0.5,  0.24, 0.35, 0.035, 0.04],
-      [ 0, -0.35, 0.24, 0.35, 0.035, 0.04],
-    ];
-    seamCoords.forEach(([x, y, z, w, h, d]) => {
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), seamMat);
-      seam.position.set(x, y, z);
-      torsoGroup.add(seam);
-    });
-    // زيادة توهج الخوذة والقناع
-    if (visor && visor.material && visor.material.emissiveIntensity !== undefined) {
-      visor.material.emissiveIntensity = 2.0;
-    }
-  }
- 
-
-  // ============ هالة الطاقة (لأوس العادي والأسطوري) ============
-  if (config.style === 'cyber' || config.style === 'aws_legend') {
-    const auraOpacity = config.style === 'aws_legend' ? 0.3 : 0.14;
+    const auraOpacity = config.style === 'aws_legend' ? 0.25 : 0.14;
     const aura = new THREE.Mesh(
       new THREE.SphereGeometry(1.0, 16, 16),
       new THREE.MeshBasicMaterial({
@@ -582,17 +498,15 @@ function createFighterModel(config) {
     config.name,
     '#' + config.accentColor.toString(16).padStart(6, '0')
   );
-  nameSprite.position.y = 3.85;
+  nameSprite.position.y = 3.9;
   root.add(nameSprite);
   parts.nameSprite = nameSprite;
 
-  // تصغير النموذج ليُلائم الكاميرا
   root.scale.setScalar(0.85);
-
   return { root, body, parts };
 }
 
-// ============ فئة المقاتل ============
+// ============ فئة المقاتل ونظام القتال الواقعي ============
 class Fighter {
   constructor(config, x, facing) {
     this.config = config;
@@ -610,8 +524,8 @@ class Fighter {
     this.stateTime = 0;
     this.elapsedTime = 0;
 
-    this.speed = config.speed || 5.5;
-        this.vx = 0;
+    this.speed = config.speed || 5.8;
+    this.vx = 0;
     this.vz = 0;
     this.vy = 0;
     this.y = 0;
@@ -622,24 +536,51 @@ class Fighter {
     this.hitDone = false;
     this.ko = false;
 
-    // للاستخدام في المرحلة 4
+    // نظام الكومبو وردة الفعل الواقعية
+    this.comboStep = 0;
+    this.lastAttackTime = 0;
+    this.hurtTimer = 0;
+
     this.energy = 0;
     this.hp = 100;
     this.maxHp = 100;
+  }
+
+  // استدعاء ردة فعل واقعية عند تلقي ضربة (من game.js)
+  triggerHurt(heavy = false) {
+    if (this.ko) return;
+    this.hurtTimer = heavy ? 0.35 : 0.2;
+    if (!this.blocking && this.state !== 'special') {
+      this.state = 'hurt';
+      this.stateTime = 0;
+    }
+    // دفع المقاتل للخلف قليلاً عند الإصابة
+    const target = (typeof game !== 'undefined' && game.fighters) ? game.fighters.find(f => f !== this) : null;
+    if (target) {
+      const dx = this.root.position.x - target.root.position.x;
+      const dz = this.root.position.z - target.root.position.z;
+      const len = Math.sqrt(dx * dx + dz * dz) || 1;
+      const knockback = this.blocking ? 0.25 : (heavy ? 0.85 : 0.45);
+      this.root.position.x += (dx / len) * knockback;
+      this.root.position.z += (dz / len) * knockback;
+    }
   }
 
   update(dt, inputs) {
     this.stateTime += dt;
     this.elapsedTime += dt;
     this.attackCd = Math.max(0, this.attackCd - dt);
+    this.hurtTimer = Math.max(0, this.hurtTimer - dt);
 
     if (this.ko) {
       this.animate(dt);
       return;
     }
 
+    const target = (typeof game !== 'undefined' && game.fighters) ? game.fighters.find(f => f !== this) : null;
+
     // ============ الصد ============
-    if (inputs.block && this.onGround &&
+    if (inputs.block && this.onGround && this.hurtTimer <= 0 &&
         (this.state === 'idle' || this.state === 'walk' || this.state === 'block')) {
       this.blocking = true;
       this.state = 'block';
@@ -648,20 +589,19 @@ class Fighter {
       if (this.state === 'block') this.state = 'idle';
     }
 
-    // ============ الحركة (360° سريعة) ============
-    if (!this.blocking &&
+    // ============ الحركة (360° سلسة) ============
+    if (!this.blocking && this.hurtTimer <= 0 &&
         (this.state === 'idle' || this.state === 'walk' || this.state === 'jump')) {
       let mx = 0, mz = 0;
       if (inputs.left)  mx -= 1;
       if (inputs.right) mx += 1;
-      if (inputs.up)    mz -= 1;   // ابتعاد عن الكاميرا
-      if (inputs.down)  mz += 1;   // اقتراب
+      if (inputs.up)    mz -= 1;
+      if (inputs.down)  mz += 1;
 
       if ((mx !== 0 || mz !== 0) && this.onGround) {
-        // تطبيع القطرية للحفاظ على سرعة موحدة
         const len = Math.sqrt(mx * mx + mz * mz);
-        this.vx = (mx / len) * this.speed *0.55;
-        this.vz = (mz / len) * this.speed * 0.55;
+        this.vx = (mx / len) * this.speed * 0.62;
+        this.vz = (mz / len) * this.speed * 0.62;
         if (this.state !== 'jump') this.state = 'walk';
       } else if (this.onGround) {
         this.vx *= Math.pow(0.0001, dt);
@@ -670,25 +610,44 @@ class Fighter {
       }
 
       if (inputs.jump && this.onGround && this.state !== 'jump') {
-        this.vy = 12;
+        this.vy = 12.5;
         this.onGround = false;
         this.state = 'jump';
         this.stateTime = 0;
+      }
+    } else if (this.state === 'punch' || this.state === 'kick' || this.state === 'special') {
+      // اندفاع واقعي للأمام نحو الخصم أثناء الضرب (Lunge)
+      if (target && this.stateTime < 0.16) {
+        const dx = target.root.position.x - this.root.position.x;
+        const dz = target.root.position.z - this.root.position.z;
+        const dist = Math.sqrt(dx * dx + dz * dz) || 1;
+        if (dist > 1.35) {
+          const lungeSpeed = this.state === 'special' ? 7.5 : 5.2;
+          this.vx = (dx / dist) * lungeSpeed;
+          this.vz = (dz / dist) * lungeSpeed;
+        } else {
+          this.vx = 0;
+          this.vz = 0;
+        }
+      } else {
+        this.vx *= 0.8;
+        this.vz *= 0.8;
       }
     }
 
     // تطبيق الحركة في X و Z
     this.root.position.x += this.vx * dt;
     this.root.position.z += (this.vz || 0) * dt;
-// قفل النظر على الخصم دائماً (Lock-On)
-    const target = (typeof game !== 'undefined' && game.fighters) ? game.fighters.find(f => f !== this) : null;
+
+    // قفل النظر على الخصم دائماً (Lock-On)
     if (target) {
       const dx = target.root.position.x - this.root.position.x;
       const dz = target.root.position.z - this.root.position.z;
       this.facing = dx >= 0 ? 1 : -1;
       this.root.rotation.y = Math.atan2(dx, dz);
     }
-    // 🎯 حدود الحلبة الدائرية (نصف قطر 5.5)
+
+    // حدود الحلبة الدائرية
     const ARENA_R = 5.5;
     const rNow = Math.sqrt(
       this.root.position.x * this.root.position.x +
@@ -713,106 +672,153 @@ class Fighter {
       this.root.position.y = this.y;
     }
 
-    // ============ الهجمات (أنيميشن فقط في المرحلة 3) ============
-    const canAttack = this.onGround && this.attackCd <= 0 &&
+    // ============ الهجمات المتتالية (Combo System) ============
+    const canAttack = this.onGround && this.attackCd <= 0 && this.hurtTimer <= 0 &&
                       (this.state === 'idle' || this.state === 'walk');
 
     if (inputs.punch && canAttack) {
+      if (this.elapsedTime - this.lastAttackTime < 1.1) {
+        this.comboStep = (this.comboStep + 1) % 2; // تبديل بين اللكمة اليمنى واليسرى
+      } else {
+        this.comboStep = 0;
+      }
+      this.lastAttackTime = this.elapsedTime;
       this.state = 'punch';
       this.stateTime = 0;
-      this.attackCd = 0.5;
+      this.attackCd = 0.42;
       this.hitDone = false;
     } else if (inputs.kick && canAttack) {
+      this.comboStep = (this.elapsedTime - this.lastAttackTime < 1.2) ? 1 : 0;
+      this.lastAttackTime = this.elapsedTime;
       this.state = 'kick';
       this.stateTime = 0;
-      this.attackCd = 0.65;
+      this.attackCd = 0.56;
       this.hitDone = false;
     } else if (inputs.special && canAttack) {
       this.state = 'special';
       this.stateTime = 0;
-      this.attackCd = 1.2;
+      this.attackCd = 1.1;
       this.hitDone = false;
     }
 
     // ============ الخروج من الحالات ============
-    if (this.state === 'punch' && this.stateTime > 0.32) this.state = 'idle';
-    else if (this.state === 'kick' && this.stateTime > 0.42) this.state = 'idle';
-    else if (this.state === 'special' && this.stateTime > 0.75) this.state = 'idle';
+    if (this.state === 'punch' && this.stateTime > 0.30) this.state = 'idle';
+    else if (this.state === 'kick' && this.stateTime > 0.40) this.state = 'idle';
+    else if (this.state === 'special' && this.stateTime > 0.72) this.state = 'idle';
+    else if (this.state === 'hurt' && this.hurtTimer <= 0) this.state = 'idle';
 
     this.animate(dt);
   }
 
-  animate(dt) {
+     animate(dt) {
     const P = this.parts;
     const s = this.state;
     const t = this.stateTime;
     const time = this.elapsedTime;
-    const smooth = Math.min(1, dt * 25);
+    const smooth = Math.min(1, dt * 26);
 
-    // قيم افتراضية
-    let armRx = -0.15, armRz = 0.15, armLx = -0.15, armLz = -0.15;
-    let elbowRx = -0.3, elbowLx = -0.3;
+    let armRx = -0.22, armRz = 0.16, armLx = -0.22, armLz = -0.16;
+    let elbowRx = -0.45, elbowLx = -0.45;
     let hipRx = 0, hipLx = 0;
-    let kneeRx = 0.1, kneeLx = 0.1;
-    let bodyRotX = 0, bodyY = 0;
+    let kneeRx = 0.12, kneeLx = 0.12;
+    let bodyRotX = 0, bodyRotY = 0, bodyRotZ = 0, bodyY = 0;
     let showAuraR = false, showAuraL = false;
+    let showFootR = false, showFootL = false;
 
     if (s === 'idle') {
-      // تنفّس خفيف + تمايل ذراعين
-      bodyY = Math.sin(time * 2.5) * 0.02;
-      armRx += Math.sin(time * 2.5) * 0.05;
-      armLx += Math.sin(time * 2.5) * 0.05;
+      bodyY = Math.abs(Math.sin(time * 3.2)) * 0.03;
+      armRx = -0.35 + Math.sin(time * 3.2) * 0.06;
+      armLx = -0.45 - Math.sin(time * 3.2) * 0.06;
+      elbowRx = -0.75;
+      elbowLx = -0.85;
+      bodyRotY = 0.18;
 
     } else if (s === 'walk') {
-      const w = Math.sin(time * 12) * 0.6;
+      const w = Math.sin(time * 13) * 0.65;
       hipRx = w;
       hipLx = -w;
-      kneeRx = Math.max(0, -w * 0.6) + 0.1;
-      kneeLx = Math.max(0, w * 0.6) + 0.1;
-      armRx = -w * 0.5 - 0.15;
-      armLx = w * 0.5 - 0.15;
+      kneeRx = Math.max(0, -w * 0.65) + 0.12;
+      kneeLx = Math.max(0, w * 0.65) + 0.12;
+      armRx = -w * 0.45 - 0.35;
+      armLx = w * 0.45 - 0.35;
+      elbowRx = -0.7;
+      elbowLx = -0.7;
+      bodyY = Math.abs(Math.cos(time * 13)) * 0.04;
 
     } else if (s === 'punch') {
-      const p = t < 0.13 ? t / 0.13 : Math.max(0, 1 - (t - 0.13) / 0.2);
-      armRx = -Math.PI * 0.55 * p - 0.15;
-      elbowRx = -0.3 - p * 0.5;
-      armLx = -0.5 * p;
-      bodyRotX = -0.1 * p;
-      showAuraR = p > 0.5;
+      const p = t < 0.12 ? t / 0.12 : Math.max(0, 1 - (t - 0.12) / 0.18);
+      if (this.comboStep === 0) {
+        armRx = -Math.PI * 0.52 * p - 0.2;
+        elbowRx = -0.45 * (1 - p);
+        armLx = -0.6;
+        elbowLx = -0.9;
+        bodyRotY = -0.35 * p;
+        bodyRotX = 0.12 * p;
+        showAuraR = p > 0.45;
+      } else {
+        armLx = -Math.PI * 0.55 * p - 0.2;
+        elbowLx = -0.5 * (1 - p);
+        armRx = -0.6;
+        elbowRx = -0.9;
+        bodyRotY = 0.4 * p;
+        bodyRotX = 0.14 * p;
+        showAuraL = p > 0.45;
+      }
 
     } else if (s === 'kick') {
-      const p = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.24);
-      hipRx = -Math.PI * 0.55 * p;
-      kneeRx = Math.max(0.1, 0.1 - p * 0.3);
-      armLx = -Math.PI * 0.35 * p;
-      armRx = -0.5 * p - 0.15;
-      bodyRotX = 0.15 * p;
+      const p = t < 0.16 ? t / 0.16 : Math.max(0, 1 - (t - 0.16) / 0.24);
+      if (this.comboStep === 0) {
+        hipRx = -Math.PI * 0.58 * p;
+        kneeRx = 0.1 * (1 - p);
+        armLx = -Math.PI * 0.35 * p;
+        armRx = 0.25 * p;
+        bodyRotX = -0.18 * p;
+        showFootR = p > 0.45;
+      } else {
+        hipLx = -Math.PI * 0.65 * p;
+        kneeLx = 0.1 * (1 - p);
+        bodyRotY = -0.45 * p;
+        bodyRotZ = -0.22 * p;
+        armRx = -0.4;
+        armLx = 0.3 * p;
+        showFootL = p > 0.45;
+      }
 
     } else if (s === 'block') {
-      armRx = -Math.PI * 0.6;
-      armLx = -Math.PI * 0.6;
-      armRz = 0.4;
-      armLz = -0.4;
-      elbowRx = -Math.PI * 0.4;
-      elbowLx = -Math.PI * 0.4;
+      armRx = -Math.PI * 0.62;
+      armLx = -Math.PI * 0.62;
+      armRz = 0.35;
+      armLz = -0.35;
+      elbowRx = -Math.PI * 0.48;
+      elbowLx = -Math.PI * 0.48;
+      bodyRotX = -0.08;
 
     } else if (s === 'jump') {
-      hipRx = -0.6;
-      hipLx = -0.4;
-      kneeRx = 0.6;
-      kneeLx = 0.5;
+      hipRx = -0.65;
+      hipLx = -0.45;
+      kneeRx = 0.65;
+      kneeLx = 0.55;
       armRx = -Math.PI * 0.55;
       armLx = -Math.PI * 0.55;
 
+    } else if (s === 'hurt') {
+      const p = Math.sin(Math.min(1, t / 0.22) * Math.PI);
+      bodyRotX = -0.35 * p;
+      bodyRotZ = (Math.random() - 0.5) * 0.12 * p;
+      armRx = 0.25 * p;
+      armLx = 0.25 * p;
+
     } else if (s === 'special') {
-      const p = Math.min(1, t / 0.3);
+      const p = Math.min(1, t / 0.28);
       armRx = -Math.PI * 0.65 * p;
       armLx = -Math.PI * 0.65 * p;
-      armRz = -0.3 * p;
-      armLz = 0.3 * p;
-      bodyRotX = -0.15 * p;
+      armRz = -0.25 * p;
+      armLz = 0.25 * p;
+      bodyRotX = 0.18 * p;
       showAuraR = true;
       showAuraL = true;
+      showFootR = true;
+      showFootL = true;
 
     } else if (s === 'ko') {
       const p = Math.min(1, t / 0.6);
@@ -822,7 +828,6 @@ class Fighter {
       armLx = -0.3 * p;
     }
 
-    // تطبيق مع تنعيم
     P.armR.rotation.x += (armRx - P.armR.rotation.x) * smooth;
     P.armR.rotation.z += (armRz - P.armR.rotation.z) * smooth;
     P.armL.rotation.x += (armLx - P.armL.rotation.x) * smooth;
@@ -835,32 +840,32 @@ class Fighter {
     P.kneeL.rotation.x += (kneeLx - P.kneeL.rotation.x) * smooth;
 
     this.body.rotation.x += (bodyRotX - this.body.rotation.x) * smooth;
+    this.body.rotation.y += (bodyRotY - this.body.rotation.y) * smooth;
+    this.body.rotation.z += (bodyRotZ - this.body.rotation.z) * smooth;
 
     if (s === 'ko') {
       this.body.position.y = bodyY;
     } else {
       this.body.position.y += (bodyY - this.body.position.y) * smooth;
     }
-    // هالات القبضات
+
     P.fistAuraR.visible = showAuraR;
     P.fistAuraL.visible = showAuraL;
-    if (showAuraR) {
-      const sc = 1 + Math.sin(time * 20) * 0.15;
-      P.fistAuraR.scale.setScalar(sc);
-    }
-    if (showAuraL) {
-      const sc = 1 + Math.sin(time * 20) * 0.15;
-      P.fistAuraL.scale.setScalar(sc);
-    }
+    if (P.footAuraR) P.footAuraR.visible = showFootR;
+    if (P.footAuraL) P.footAuraL.visible = showFootL;
 
-    // هالة الطاقة (نبض)
+    const pulseSc = 1 + Math.sin(time * 22) * 0.18;
+    if (showAuraR) P.fistAuraR.scale.setScalar(pulseSc);
+    if (showAuraL) P.fistAuraL.scale.setScalar(pulseSc);
+    if (showFootR && P.footAuraR) P.footAuraR.scale.setScalar(pulseSc);
+    if (showFootL && P.footAuraL) P.footAuraL.scale.setScalar(pulseSc);
+
     if (P.aura && P.auraBaseOpacity !== undefined) {
       P.aura.material.opacity = P.auraBaseOpacity * (0.7 + 0.3 * Math.sin(time * 3));
       const auraScale = 1 + 0.05 * Math.sin(time * 2.5);
       P.aura.scale.set(auraScale, 1.5 * auraScale, auraScale);
     }
 
-    // عباءة زعيم الظلام (تتأرجح)
     if (P.cape) {
       P.cape.rotation.x = 0.12 + Math.sin(time * 4) * 0.16;
       P.cape.rotation.z = Math.sin(time * 3) * 0.05;
@@ -879,7 +884,7 @@ class Fighter {
   }
 }
 
-// ============ وضع تجريبي (مؤقت — سيُستبدل في المرحلة 4) ============
+// ============ وضع تجريبي ============
 const demo = {
   active: false,
   fighters: [],
@@ -902,31 +907,22 @@ function startDemo() {
   if (demo.active) return;
   demo.active = true;
 
-  // إنشاء المقاتلين
-  const f1 = new Fighter(FIGHTERS_DATA.aws, -2.5, 1);
-  const f2 = new Fighter(FIGHTERS_DATA.zill, 2.5, -1);
+  const f1 = new Fighter(FIGHTERS_DATA.aws_legend, -2.5, 1);
+  const f2 = new Fighter(FIGHTERS_DATA.zill_dark, 2.5, -1);
   demo.fighters = [f1, f2];
 
-  // تحويل الكاميرا لوضع القتال
   if (typeof setCameraOrbit === 'function') setCameraOrbit(false);
-
-  // إظهار HUD والتحكم
   document.getElementById('hud-top').style.display = 'flex';
   document.getElementById('controls').style.display = 'flex';
-
-  // إخفاء القائمة
   document.getElementById('menu-screen').classList.add('hidden');
 
-  // تحديث أسماء المقاتلين
   document.getElementById('p1-name').textContent = f1.config.name;
-  document.getElementById('p1-portrait').textContent = f1.config.portrait || '👤';
+  document.getElementById('p1-portrait').textContent = f1.config.portrait || '🛡️';
   document.getElementById('p2-name').textContent = f2.config.name;
-  document.getElementById('p2-portrait').textContent = f2.config.portrait || '🥷';
+  document.getElementById('p2-portrait').textContent = f2.config.portrait || '👹';
 
-  // تصفير المدخلات
   for (const k in demo.inputs) demo.inputs[k] = false;
-
-  fighterToast('🥊 وضع تجريبي — جرّب الأزرار!');
+  fighterToast('🥊 وضع تجريبي — جرّب الكومبو والحركات!');
 }
 
 function stopDemo() {
@@ -940,7 +936,6 @@ function stopDemo() {
   document.getElementById('menu-screen').classList.remove('hidden');
 }
 
-// استدعاء من حلقة الرسم في scene.js
 function updateGame(dt) {
   if (!demo.active) return;
   if (demo.fighters[0]) demo.fighters[0].update(dt, demo.inputs);
@@ -949,14 +944,13 @@ function updateGame(dt) {
 
 // ربط أزرار التحكم
 function setupDemoControls() {
-  // ============ أزرار الحركة (بدون Joystick — يستبدل اليسار/اليمين) ============
   const bindings = [
     ['btn-jump', 'jump'], ['btn-punch', 'punch'],
     ['btn-kick', 'kick'], ['btn-block', 'block'],
     ['btn-special', 'special']
   ];
 
-    bindings.forEach(([id, key]) => {
+  bindings.forEach(([id, key]) => {
     const el = document.getElementById(id);
     if (!el) return;
 
@@ -964,7 +958,6 @@ function setupDemoControls() {
       e.preventDefault();
       demo.inputs[key] = true;
       el.classList.add('pressed');
-      // 🔊 صوت فوري ومميز لكل زر
       if (typeof playSound === 'function') {
         if (key === 'punch') playSound('punch');
         else if (key === 'kick') playSound('kick');
@@ -988,13 +981,9 @@ function setupDemoControls() {
     el.addEventListener('mouseleave', up);
   });
 
-  // ============ Virtual Joystick ============
   setupJoystick();
-
-  // ============ Camera Drag ============
   setupCameraDrag();
 
-  // ============ Keyboard ============
   const keyMap = {
     'KeyA': 'left', 'ArrowLeft': 'left',
     'KeyD': 'right', 'ArrowRight': 'right',
@@ -1016,7 +1005,7 @@ function setupDemoControls() {
   });
 }
 
-// ============ Joystick ===
+// ============ Joystick ============
 function setupJoystick() {
   const zone = document.getElementById('joystick-zone');
   const base = document.getElementById('joystick-base');
@@ -1037,12 +1026,12 @@ function setupJoystick() {
     return e;
   }
 
-    function start(e) {
+  function start(e) {
     if (e.preventDefault) e.preventDefault();
     active = true;
     baseRect = base.getBoundingClientRect();
     touchId = e.touches ? e.touches[0].identifier : 'mouse';
-    move(e);   // استدعاء فوري — بدون انتظار touchmove
+    move(e);
   }
 
   function move(e) {
@@ -1065,15 +1054,15 @@ function setupJoystick() {
 
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
 
-            const normX = dx / maxDist;
+    const normX = dx / maxDist;
     const normY = dy / maxDist;
     const deadzone = 0.03;
 
     if (typeof demo !== 'undefined' && demo && demo.inputs) {
       demo.inputs.left  = normX < -deadzone;
       demo.inputs.right = normX >  deadzone;
-      demo.inputs.up    = normY < -deadzone;  // دفع لأعلى = ابتعاد عن الكاميرا (-Z)
-      demo.inputs.down  = normY >  deadzone;  // دفع لأسفل = اقتراب من الكاميرا (+Z)
+      demo.inputs.up    = normY < -deadzone;
+      demo.inputs.down  = normY >  deadzone;
     }
   }
 
@@ -1082,7 +1071,7 @@ function setupJoystick() {
     if (e.preventDefault) e.preventDefault();
     active = false;
     knob.style.transform = 'translate(0, 0)';
-        if (typeof demo !== 'undefined' && demo && demo.inputs) {
+    if (typeof demo !== 'undefined' && demo && demo.inputs) {
       demo.inputs.left = false;
       demo.inputs.right = false;
       demo.inputs.up = false;
@@ -1153,17 +1142,16 @@ function setupCameraDrag() {
   window.addEventListener('mousemove', move);
   window.addEventListener('mouseup', end);
 }
+
 // ============ التهيئة ============
 document.addEventListener('DOMContentLoaded', () => {
   setupDemoControls();
 
-  // ربط زر "طور المراحل" (بعد أن ينتهي السكربت الداخلي في index.html)
   setTimeout(() => {
     const btn = document.getElementById('btn-campaign');
     if (btn) {
       btn.onclick = () => {
         if (demo.active) return;
-        // المرحلة 4 ستُعرّف startCampaignBattle
         if (typeof startCampaignBattle === 'function') {
           startCampaignBattle(1);
         } else {
@@ -1173,5 +1161,5 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, 0);
 
-  console.log('✓ المرحلة 3 جاهزة — المقاتلون في الحلبة');
+  console.log('✓ XFight 3D — المقاتلون المدرعون ونظام القتال جاهز');
 });
