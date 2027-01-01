@@ -116,6 +116,10 @@ Fighter.prototype.checkHit = function() {
     spawnShockwave(hitPos, 0xffdd00, 1.0);
     spawnSparks(hitPos, accent, 14);
     spawnSparks(hitPos, 0xffdd00, 6);
+     if (typeof spawnGroundCrack === 'function' && (this.state === 'kick' || actual >= 15)) {
+      spawnGroundCrack(new THREE.Vector3(enemyX, 0.02, enemyZ));
+    }
+     
     const dmgColor = actual >= 35 ? '#ffdd00' : '#ff4444';
     spawnDamageNumber(hitPos.clone().setY(2.4), `-${actual}!`, dmgColor);
     if (typeof triggerShake === 'function') triggerShake(0.4);
@@ -599,11 +603,25 @@ function startCampaignBattle(stageNum) {
   const stageTheme = (STAGES[stageNum - 1] && STAGES[stageNum - 1].arenaTheme) || 'classic';
   if (typeof applyArenaTheme === 'function') applyArenaTheme(stageTheme);
 
+    // 1) تطور شخصية اللاعب تلقائياً كل 10 مراحل
   const curId = getCurrentFighter();
-  const basePlayerCfg = FIGHTERS_DATA[curId] || FIGHTERS_DATA.aws_legend;
+  let basePlayerCfg = Object.assign({}, FIGHTERS_DATA[curId] || FIGHTERS_DATA.aws_legend);
+  if (typeof PLAYER_STAGE_EVOLUTIONS !== 'undefined' && Array.isArray(PLAYER_STAGE_EVOLUTIONS)) {
+    let evo = PLAYER_STAGE_EVOLUTIONS[0];
+    for (let i = 0; i < PLAYER_STAGE_EVOLUTIONS.length; i++) {
+      if (stageNum >= PLAYER_STAGE_EVOLUTIONS[i].minStage) evo = PLAYER_STAGE_EVOLUTIONS[i];
+    }
+    if (evo) {
+      basePlayerCfg.primaryColor = evo.primaryColor;
+      basePlayerCfg.accentColor = evo.accentColor;
+      basePlayerCfg.style = evo.style;
+      basePlayerCfg.customTint = (evo.id !== 'aws_legend');
+    }
+  }
+
   const playerName = (typeof getPlayerName === 'function' && getPlayerName()) || basePlayerCfg.name;
   const playerCfg = Object.assign({}, basePlayerCfg, { name: playerName });
-  const player = new Fighter(playerCfg, -2.5, 1);
+  const player = new Fighter(playerCfg, -2.0, 1);
 
   player.isPlayer = true;
   player.speed = (playerCfg.speed || 5.8) * 0.95;
@@ -612,27 +630,22 @@ function startCampaignBattle(stageNum) {
   player.damageMult = 1 + ((getUpgradeAtk() - 1) * GAME_CONST.UPGRADE_DAMAGE_PER_LEVEL);
   player.energy = 0;
 
+  // 2) خصم من الـ 20 شخصية (يتجدد كل 10 مراحل وللزعماء)
   const stageCfg = STAGES[stageNum - 1];
-  const validKeys = Object.keys(FIGHTERS_DATA).filter(k => !FIGHTERS_DATA[k].lockedLegacy);
-  const fallbackPool = validKeys.length > 0 ? validKeys : ['aws_legend', 'zill_dark', 'gold'];
+  const aiProf = stageCfg.aiProfile || (typeof AI_ROSTER_20 !== 'undefined' ? AI_ROSTER_20[0] : FIGHTERS_DATA.zill_dark);
+  const enemyCfg = Object.assign({}, aiProf, {
+    id: 'ai_tier_' + Math.floor((stageNum - 1) / 10),
+    customTint: true
+  });
 
-  let enemyCfg;
-  if (stageCfg.boss && stageCfg.bossStyle && FIGHTERS_DATA[stageCfg.bossStyle] && !FIGHTERS_DATA[stageCfg.bossStyle].lockedLegacy) {
-    enemyCfg = FIGHTERS_DATA[stageCfg.bossStyle];
-  } else {
-    const enemyPool = fallbackPool.filter(k => k !== curId);
-    const pool = enemyPool.length > 0 ? enemyPool : fallbackPool;
-    enemyCfg = FIGHTERS_DATA[pool[Math.floor(Math.random() * pool.length)]];
-  }
-
-  const enemy = new Fighter(enemyCfg, 2.5, -1);
+  const enemy = new Fighter(enemyCfg, 2.0, -1);
   enemy.isBoss = stageCfg.boss || false;
   enemy.maxHp = stageCfg.hp;
   enemy.hp = stageCfg.hp;
   enemy.damageMult = stageCfg.damage;
-  enemy.speed = (stageCfg.speed || 4.5) * 0.9;
+  enemy.speed = (stageCfg.speed || 4.5) * 0.88;
   enemy.energy = 0;
-  if (stageCfg.boss) enemy.root.scale.setScalar(0.85 * 1.25);
+  if (stageCfg.boss) enemy.root.scale.setScalar(1.15);
 
   game.fighters = [player, enemy];
 
@@ -853,17 +866,32 @@ function updateGame(dt) {
   }
   updateTimerHUD();
 
-  if (game.fighters[0] && game.fighters[1]) {
+    if (game.fighters[0] && game.fighters[1]) {
     const f0 = game.fighters[0];
     const f1 = game.fighters[1];
 
+    // 1) منع تداخل الأجسام (التصادم الفيزيائي)
+    if (typeof resolveFighterCollision === 'function') {
+      resolveFighterCollision(f0, f1);
+    }
+
+    // 2) شحن الروح (HP) والطاقة (Energy) بشكل خفيف عند الابتعاد عن الخصم
     if (!f0.ko && !f1.ko) {
-      const dx = f1.root.position.x - f0.root.position.x;
-      f0.facing = dx >= 0 ? 1 : -1;
-      f0.root.rotation.y = f0.facing * Math.PI / 2;
-      const dx2 = f0.root.position.x - f1.root.position.x;
-      f1.facing = dx2 >= 0 ? 1 : -1;
-      f1.root.rotation.y = f1.facing * Math.PI / 2;
+      const distBetween = Math.hypot(
+        f1.root.position.x - f0.root.position.x,
+        (f1.root.position.z || 0) - (f0.root.position.z || 0)
+      );
+      if (distBetween > 4.4) {
+        if (f0.hp < f0.maxHp && f0.state !== 'hurt' && f0.state !== 'hit') {
+          f0.hp = Math.min(f0.maxHp, f0.hp + 2.2 * dt);
+        }
+        f0.energy = Math.min(GAME_CONST.MAX_ENERGY, (f0.energy || 0) + 4.5 * dt);
+
+        if (f1.hp < f1.maxHp && f1.state !== 'hurt' && f1.state !== 'hit') {
+          f1.hp = Math.min(f1.maxHp, f1.hp + 1.8 * dt);
+        }
+        f1.energy = Math.min(GAME_CONST.MAX_ENERGY, (f1.energy || 0) + 4.0 * dt);
+      }
     }
 
     const emptyInputs = {
@@ -892,6 +920,23 @@ function updateGame(dt) {
       inputs0 = playerInputs;
     }
 
+    // 3) حرية الاتجاه أثناء المشي، والالتفاف نحو الخصم عند الهجوم أو الوقوف
+    if (!f0.ko && !f1.ko) {
+      const dx = f1.root.position.x - f0.root.position.x;
+      f0.facing = dx >= 0 ? 1 : -1;
+      const isAtk0 = (f0.state === 'punch' || f0.state === 'kick' || f0.state === 'special');
+      if (!isAtk0 && inputs0.left && !inputs0.right) f0.root.rotation.y = -Math.PI / 2;
+      else if (!isAtk0 && inputs0.right && !inputs0.left) f0.root.rotation.y = Math.PI / 2;
+      else f0.root.rotation.y = f0.facing * Math.PI / 2;
+
+      const dx2 = f0.root.position.x - f1.root.position.x;
+      f1.facing = dx2 >= 0 ? 1 : -1;
+      const isAtk1 = (f1.state === 'punch' || f1.state === 'kick' || f1.state === 'special');
+      if (!isAtk1 && inputs1.left && !inputs1.right) f1.root.rotation.y = -Math.PI / 2;
+      else if (!isAtk1 && inputs1.right && !inputs1.left) f1.root.rotation.y = Math.PI / 2;
+      else f1.root.rotation.y = f1.facing * Math.PI / 2;
+    }
+
     f0.update(dt, inputs0);
     f1.update(dt, inputs1);
 
@@ -904,6 +949,8 @@ function updateGame(dt) {
     if (!game.battleEnded && (f0.hp <= 0 || f1.hp <= 0)) {
       endBattle('ko');
     }
+  }
+
   }
 }
 
