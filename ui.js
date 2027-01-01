@@ -1,15 +1,37 @@
 /* ================================================
-   Aws Fight 3D — المرحلة 5: الواجهة والمتجر
+   XFight 3D — الواجهة، المتجر، التسجيل والملف الشخصي
    ================================================ */
 
-// ============ إدارة الشاشات ============
 const UI_SCREENS = ['menu-screen', 'shop-screen', 'create-room-screen', 'join-room-screen', 'welcome-screen', 'profile-screen'];
+let selectedWelcomeFighter = 'aws_legend';
 
 function uiHideAllScreens() {
   UI_SCREENS.forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.classList.add('hidden'); el.style.display = ''; }
   });
+}
+
+function hideAllScreensNow() {
+  uiHideAllScreens();
+  hideResult();
+  const cp = document.getElementById('continue-prompt');
+  if (cp) cp.classList.add('hidden');
+  const nh = document.getElementById('no-hearts-modal');
+  if (nh) nh.classList.add('hidden');
+}
+
+function fighterToast(msg) {
+  let toast = document.getElementById('status-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'status-toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toast.classList.remove('show'), 2600);
 }
 
 function refreshGoldDisplay() {
@@ -21,30 +43,38 @@ function refreshGoldDisplay() {
   if (el2) el2.textContent = gold;
 }
 
+function showFloatingBack() {
+  const btn = document.getElementById('floating-back-btn');
+  if (btn) btn.classList.remove('hidden');
+}
+
+function hideFloatingBack() {
+  const btn = document.getElementById('floating-back-btn');
+  if (btn) btn.classList.add('hidden');
+}
+
 function uiShowMenu() {
   uiHideAllScreens();
   document.getElementById('hud-top').style.display = 'none';
   document.getElementById('controls').style.display = 'none';
+  hideFloatingBack();
 
-  // زر الرجوع مخفي في القائمة
-  const backBtn = document.getElementById('floating-back-btn');
-  if (backBtn) backBtn.classList.add('hidden');
-
-  // إخفاء منطقة الكاميرا
   const cda = document.getElementById('camera-drag-area');
   if (cda) cda.classList.remove('active');
 
-  if (typeof showMainMenu === 'function') {
-    showMainMenu();
-  } else {
-    document.getElementById('menu-screen').classList.remove('hidden');
-    if (typeof setCameraOrbit === 'function') setCameraOrbit(true);
+  document.getElementById('menu-screen').classList.remove('hidden');
+  if (typeof setCameraOrbit === 'function') setCameraOrbit(true);
+
+  const campDesc = document.querySelector('#btn-campaign .pool-card-desc');
+  if (campDesc) {
+    const stg = typeof getMaxStage === 'function' ? getMaxStage() : 1;
+    campDesc.textContent = `المرحلة الحالية: ${stg} / 100`;
   }
+
   refreshGoldDisplay();
   updateHeartsHUD();
   updatePlayerInfoDisplay();
 
-  // موسيقى القائمة
   if (typeof startMenuMusic === 'function') startMenuMusic();
 }
 
@@ -57,7 +87,7 @@ function uiShowShop() {
 
   if (typeof game !== 'undefined' && game.running) game.running = false;
   if (typeof clearBattle === 'function') clearBattle();
-  if (typeof hideResult === 'function') hideResult();
+  hideResult();
 
   showFloatingBack();
   renderShop();
@@ -73,7 +103,7 @@ function uiShowCreateRoom() {
 
   if (typeof game !== 'undefined' && game.running) game.running = false;
   if (typeof clearBattle === 'function') clearBattle();
-  if (typeof hideResult === 'function') hideResult();
+  hideResult();
 
   showFloatingBack();
 
@@ -81,8 +111,7 @@ function uiShowCreateRoom() {
     createRoom();
   } else {
     document.getElementById('room-id-display').textContent = '----';
-    document.getElementById('create-status').textContent = 'قريباً';
-    document.getElementById('create-status').style.color = '#8af';
+    document.getElementById('create-status').textContent = 'جاري التحضير...';
   }
 }
 
@@ -95,20 +124,18 @@ function uiShowJoinRoom() {
 
   if (typeof game !== 'undefined' && game.running) game.running = false;
   if (typeof clearBattle === 'function') clearBattle();
-  if (typeof hideResult === 'function') hideResult();
+  hideResult();
 
   showFloatingBack();
-
   document.getElementById('join-input').value = '';
   document.getElementById('join-status').textContent = '';
 }
-
-// ============ المتجر ============
+// ============ المتجر (إخفاء القديم والشراء بالذهب) ============
 function renderShop() {
   const save = getSave();
   const gold = save.gold || 0;
-  const owned = save.owned || ['aws'];
-  const currentFighter = save.currentFighter || 'aws';
+  const owned = save.owned || ['aws_legend', 'zill_dark'];
+  const currentFighter = getCurrentFighter();
   const upgradeAtk = save.upgradeAtk || 1;
   const upgradeHp = save.upgradeHp || 1;
 
@@ -117,12 +144,12 @@ function renderShop() {
   const grid = document.getElementById('shop-grid');
   grid.innerHTML = '';
 
-      const bossUnlocked = save.bossUnlocked || false;
-
   Object.keys(FIGHTERS_DATA).forEach(key => {
     const f = FIGHTERS_DATA[key];
-    if (f.special && !bossUnlocked) return;   // مخفي حتى فتحه
-    const isOwned = owned.includes(key);
+    // إخفاء الشخصيات القديمة نهائياً
+    if (f.lockedLegacy) return;
+
+    const isOwned = owned.includes(key) || f.starterFree;
     const isEquipped = currentFighter === key;
 
     const card = document.createElement('div');
@@ -133,7 +160,7 @@ function renderShop() {
     const preview = document.createElement('div');
     preview.className = 'fighter-preview';
     preview.textContent = f.portrait;
-    const hexColor = '#' + f.accentColor.toString(16).padStart(6, '0');
+    const hexColor = '#' + (f.accentColor || 0x00ff88).toString(16).padStart(6, '0');
     preview.style.borderColor = hexColor;
     preview.style.boxShadow = `0 0 16px ${hexColor}`;
 
@@ -161,10 +188,8 @@ function renderShop() {
         const s = getSave();
         s.currentFighter = key;
         setSave(s);
-        playSound('click');
-        if (typeof fighterToast === 'function') {
-          fighterToast(`✓ تم تجهيز: ${f.name}`);
-        }
+        if (typeof playSound === 'function') playSound('click');
+        fighterToast(`✓ تم تجهيز: ${f.name}`);
         renderShop();
       };
     } else {
@@ -174,13 +199,11 @@ function renderShop() {
         const s = getSave();
         if ((s.gold || 0) >= f.price) {
           s.gold = (s.gold || 0) - f.price;
-          s.owned = (s.owned || ['aws']).concat([key]);
+          s.owned = (s.owned || ['aws_legend', 'zill_dark']).concat([key]);
           s.currentFighter = key;
           setSave(s);
-          playSound('coin');
-          if (typeof fighterToast === 'function') {
-            fighterToast(`✓ اشتريت ${f.name}!`);
-          }
+          if (typeof playSound === 'function') playSound('coin');
+          fighterToast(`✓ اشتريت ${f.name}!`);
           refreshGoldDisplay();
           renderShop();
         }
@@ -194,7 +217,7 @@ function renderShop() {
     grid.appendChild(card);
   });
 
-  // ============ الترقيات ============
+  // الترقيات
   document.getElementById('atk-level').textContent = `المستوى ${upgradeAtk}`;
   document.getElementById('hp-level').textContent = `المستوى ${upgradeHp}`;
 
@@ -214,10 +237,8 @@ function renderShop() {
       s.gold = (s.gold || 0) - cost;
       s.upgradeAtk = curAtk + 1;
       setSave(s);
-      playSound('coin');
-      if (typeof fighterToast === 'function') {
-        fighterToast(`✓ الهجوم الآن المستوى ${s.upgradeAtk}`);
-      }
+      if (typeof playSound === 'function') playSound('coin');
+      fighterToast(`✓ الهجوم الآن المستوى ${s.upgradeAtk}`);
       refreshGoldDisplay();
       renderShop();
     }
@@ -234,210 +255,19 @@ function renderShop() {
       s.gold = (s.gold || 0) - cost;
       s.upgradeHp = curHp + 1;
       setSave(s);
-      playSound('coin');
-      if (typeof fighterToast === 'function') {
-        fighterToast(`✓ الصحة الآن المستوى ${s.upgradeHp}`);
-      }
+      if (typeof playSound === 'function') playSound('coin');
+      fighterToast(`✓ الصحة الآن المستوى ${s.upgradeHp}`);
       refreshGoldDisplay();
       renderShop();
     }
   };
 }
-
-// ============ نسخ الكود ============
-function fallbackCopy(text) {
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand('copy'); } catch(e) {}
-  document.body.removeChild(ta);
-}
-
-// ============ ربط جميع أزرار الواجهة ============
-function bindUIButtons() {
-
-  // ---- شاشة الترحيب ----
-  bindStage7UI();
-
-  // ---- الملف الشخصي ----
-  const profBtn = document.getElementById('btn-profile');
-  if (profBtn) profBtn.onclick = () => { playSound('click'); uiShowProfile(); };
-  const profBack = document.getElementById('profile-back');
-  if (profBack) profBack.onclick = () => { playSound('click'); uiShowMenu(); };
-  const profSave = document.getElementById('btn-save-profile');
-  if (profSave) profSave.onclick = () => { playSound('click'); saveProfile(); };
-
-  // ---- ربط العناصر الجديدة ----
-  bindFloatingBack();
-  bindAdHeartButtons();
-  bindMusicToggle();
-
-  // ---- المتجر ----
-  const shopBtn = document.getElementById('btn-shop');
-  if (shopBtn) shopBtn.onclick = () => { playSound('click'); uiShowShop(); };
-
-  const shopBack = document.getElementById('shop-back');
-  if (shopBack) shopBack.onclick = () => { playSound('click'); uiShowMenu(); };
-
-  // ---- إنشاء غرفة ----
-  const createBtn = document.getElementById('btn-create-room');
-  if (createBtn) createBtn.onclick = () => { playSound('click'); uiShowCreateRoom(); };
-
-  const createBack = document.getElementById('create-back');
-  if (createBack) createBack.onclick = () => { playSound('click'); uiShowMenu(); };
-
-  // ---- انضمام لغرفة ----
-  const joinBtn = document.getElementById('btn-join-room');
-  if (joinBtn) joinBtn.onclick = () => { playSound('click'); uiShowJoinRoom(); };
-
-  const joinBack = document.getElementById('join-back');
-  if (joinBack) joinBack.onclick = () => { playSound('click'); uiShowMenu(); };
-
-  // ---- زر الاتصال (placeholder للمرحلة 6) ----
-  const joinSubmit = document.getElementById('btn-join-submit');
-  if (joinSubmit && typeof joinRoom !== 'function') {
-    joinSubmit.onclick = () => {
-      playSound('click');
-      document.getElementById('join-status').textContent = 'قريباً — المرحلة 6';
-      document.getElementById('join-status').style.color = '#8af';
-    };
-  }
-
-  // ---- نسخ كود الغرفة ----
-  const copyBtn = document.getElementById('btn-copy-code');
-  if (copyBtn) {
-    copyBtn.onclick = () => {
-      const code = document.getElementById('room-id-display').textContent;
-      if (code && code !== '----' && /^\d{4}$/.test(code)) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(code).then(() => {
-            if (typeof fighterToast === 'function') {
-              fighterToast(`✓ تم نسخ الكود: ${code}`);
-            }
-            playSound('coin');
-          }).catch(() => {
-            fallbackCopy(code);
-            if (typeof fighterToast === 'function') {
-              fighterToast(`✓ تم نسخ الكود: ${code}`);
-            }
-            playSound('coin');
-          });
-        } else {
-          fallbackCopy(code);
-          if (typeof fighterToast === 'function') {
-            fighterToast(`✓ تم نسخ الكود: ${code}`);
-          }
-          playSound('coin');
-        }
-      } else {
-        if (typeof fighterToast === 'function') {
-          fighterToast('لا يوجد كود غرفة بعد');
-        }
-      }
-    };
-  }
-
-  // ---- مسح الحفظ ----
-  const clearBtn = document.getElementById('btn-clear-save');
-  if (clearBtn) clearBtn.onclick = () => {
-    if (confirm('هل تريد مسح كل التقدم؟ (الذهب، المقاتلون، الترقيات)')) {
-      localStorage.removeItem(GAME_CONST.STORAGE_KEY);
-      refreshGoldDisplay();
-      renderShop();
-      if (typeof fighterToast === 'function') {
-        fighterToast('تم مسح كل التقدم');
-      }
-      playSound('click');
-    }
-  };
-
-  // ---- المايك (placeholder حتى المرحلة 6) ----
-  const micBtn = document.getElementById('mic-btn');
-  if (micBtn) {
-    let micMuted = false;
-    micBtn.onclick = () => {
-      micMuted = !micMuted;
-      micBtn.classList.toggle('muted', micMuted);
-      micBtn.textContent = micMuted ? '🔇' : '🎤';
-      if (typeof fighterToast === 'function') {
-        fighterToast(micMuted ? 'تم كتم المايك' : 'المايك نشط');
-      }
-      playSound('click');
-      // المرحلة 6 ستقرأ هذه القيمة من window.micMutedState
-      window.micMutedState = micMuted;
-    };
-  }
-
-  // ---- السماعة ----
-  const speakerBtn = document.getElementById('speaker-btn');
-  if (speakerBtn) {
-    let speakerMuted = false;
-    speakerBtn.onclick = () => {
-      speakerMuted = !speakerMuted;
-      speakerBtn.classList.toggle('muted', speakerMuted);
-      speakerBtn.textContent = speakerMuted ? '🔇' : '🔊';
-      if (typeof fighterToast === 'function') {
-        fighterToast(speakerMuted ? 'تم كتم السماعة' : 'السماعة نشطة');
-      }
-      playSound('click');
-      window.speakerMutedState = speakerMuted;
-    };
-  }
-
-  // ---- حقل إدخال كود الغرفة: أرقام فقط ----
-  const joinInput = document.getElementById('join-input');
-  if (joinInput) {
-    joinInput.addEventListener('input', (e) => {
-      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-    });
-  }
-}
-// ================================================
-// المرحلة 7أ: التسجيل + القلوب + اسم اللاعب
-// ================================================
-
-function getPlayerName() {
-  const save = getSave();
-  return save.playerName || '';
-}
-
-function getHearts() {
-  const save = getSave();
-  let hearts = save.hearts != null ? save.hearts : HEARTS.MAX;
-  const lastRegen = save.heartsLastRegen || Date.now();
-  const elapsed = Date.now() - lastRegen;
-  const regenCount = Math.floor(elapsed / HEARTS.REGEN_MS);
-  if (regenCount > 0 && hearts < HEARTS.MAX) {
-    hearts = Math.min(HEARTS.MAX, hearts + regenCount);
-    save.hearts = hearts;
-    save.heartsLastRegen = Date.now();
-    setSave(save);
-  }
-  return hearts;
-}
-
-function consumeHeart() {
-  const save = getSave();
-  let hearts = save.hearts != null ? save.hearts : HEARTS.MAX;
-  if (hearts <= 0) return false;
-  hearts--;
-  save.hearts = hearts;
-  if (!save.heartsLastRegen) save.heartsLastRegen = Date.now();
-  setSave(save);
-  return true;
-}
-
-function addHeart() {
-  const save = getSave();
-  let hearts = save.hearts != null ? save.hearts : HEARTS.MAX;
-  if (hearts >= HEARTS.MAX) return false;
-  hearts++;
-  save.hearts = hearts;
-  setSave(save);
-  return true;
+// ============ القلوب، التسجيل الأولي والملف الشخصي ============
+function getNextSequentialId() {
+  let seq = parseInt(localStorage.getItem('xfight_seq_id') || '100', 10);
+  seq += 1;
+  localStorage.setItem('xfight_seq_id', String(seq));
+  return seq;
 }
 
 function updateHeartsHUD() {
@@ -445,12 +275,12 @@ function updateHeartsHUD() {
   const battleEl = document.getElementById('hearts-display');
   const countEl = document.getElementById('hearts-count');
   const regenEl = document.getElementById('heart-regen-timer');
-  const hearts = getHearts();
+  const hearts = typeof getHearts === 'function' ? getHearts() : 7;
 
   if (menuEl) menuEl.textContent = '❤️ ×' + hearts;
   if (countEl) countEl.textContent = hearts + ' / ' + HEARTS.MAX;
 
-    if (battleEl) {
+  if (battleEl) {
     if (typeof game !== 'undefined' && game.mode === 'campaign') {
       battleEl.style.display = 'flex';
       const emojis = document.getElementById('hearts-emojis');
@@ -487,154 +317,86 @@ function renderWelcomeFighterChoices() {
   if (!grid) return;
   grid.innerHTML = '';
 
-  // فقط المقاتلون العاديون (بدون الزعماء)
-  const freeStarters = Object.keys(FIGHTERS_DATA).filter(k => !FIGHTERS_DATA[k].special);
+  // الشخصيتان الأساسيتان فقط
+  const freeStarters = Object.keys(FIGHTERS_DATA).filter(
+    k => !FIGHTERS_DATA[k].lockedLegacy && FIGHTERS_DATA[k].starterFree
+  );
+
   freeStarters.forEach(key => {
     const f = FIGHTERS_DATA[key];
     const card = document.createElement('div');
-    card.className = 'fighter-choice-card';
+    card.className = 'fighter-choice-card' + (selectedWelcomeFighter === key ? ' selected' : '');
     card.dataset.fighterKey = key;
 
     const preview = document.createElement('div');
     preview.className = 'fighter-preview';
     preview.textContent = f.portrait;
-    const hexColor = '#' + f.accentColor.toString(16).padStart(6, '0');
+    const hexColor = '#' + (f.accentColor || 0x00ff88).toString(16).padStart(6, '0');
     preview.style.borderColor = hexColor;
-    preview.style.boxShadow = `0 0 16px ${hexColor}`;
 
-    const name = document.createElement('div');
-    name.style.fontWeight = '800';
-    name.textContent = f.name;
+    const label = document.createElement('div');
+    label.style.fontWeight = '800';
+    label.style.fontSize = '13px';
+    label.textContent = f.name;
 
     card.appendChild(preview);
-    card.appendChild(name);
+    card.appendChild(label);
     card.onclick = () => {
-      grid.querySelectorAll('.fighter-choice-card').forEach(c => c.classList.remove('selected'));
-      card.classList.add('selected');
-      playSound('click');
+      selectedWelcomeFighter = key;
+      renderWelcomeFighterChoices();
     };
     grid.appendChild(card);
   });
-
-  // اختيار افتراضي
-  const first = grid.querySelector('.fighter-choice-card');
-  if (first) first.classList.add('selected');
 }
 
 function uiShowWelcome() {
   uiHideAllScreens();
   document.getElementById('hud-top').style.display = 'none';
   document.getElementById('controls').style.display = 'none';
-  document.getElementById('welcome-screen').classList.remove('hidden');
-  if (typeof setCameraOrbit === 'function') setCameraOrbit(true);
+  hideFloatingBack();
   renderWelcomeFighterChoices();
+  document.getElementById('welcome-screen').classList.remove('hidden');
 }
-// ============ ID تسلسلي (1, 2, 3...) ============
-function getNextSequentialId() {
-  const key = 'xflight_id_counter';
-  let n = parseInt(localStorage.getItem(key) || '0', 10);
-  if (isNaN(n) || n < 0) n = 0;
-  n++;
-  localStorage.setItem(key, String(n));
-  return n;
-}
+
 function submitRegistration() {
   const nameEl = document.getElementById('reg-name');
   const phoneEl = document.getElementById('reg-phone');
-  const name = nameEl.value.trim();
-  const phone = phoneEl.value.trim();
-  const selected = document.querySelector('.fighter-choice-card.selected');
-  const fighterKey = selected ? selected.dataset.fighterKey : 'aws';
+  const name = nameEl ? nameEl.value.trim() : '';
+  const phone = phoneEl ? phoneEl.value.trim() : '';
 
-  if (!name) {
-    if (typeof fighterToast === 'function') fighterToast('⚠ أدخل اسمك');
-    nameEl.focus();
-    return;
-  }
-  if (name.length < 2) {
-    if (typeof fighterToast === 'function') fighterToast('⚠ الاسم قصير جداً');
-    return;
-  }
-  if (!phone) {
-    if (typeof fighterToast === 'function') fighterToast('⚠ أدخل رقم هاتفك');
-    phoneEl.focus();
+  if (!name || name.length < 2) {
+    fighterToast('⚠️ أدخل اسمك (حرفين على الأقل)');
+    if (nameEl) nameEl.focus();
     return;
   }
 
-    const save = getSave();
+  const save = getSave();
   save.playerName = name;
   save.playerPhone = phone;
-  save.owned = [fighterKey];
-  save.currentFighter = fighterKey;
+  save.owned = ['aws_legend', 'zill_dark'];
+  save.currentFighter = selectedWelcomeFighter || 'aws_legend';
   save.hearts = HEARTS.MAX;
-  save.heartsLastRegen = Date.now();
+  save.heartsLastRegen = null;
   save.registered = true;
-  // 🆔 ID تسلسلي (1, 2, 3...)
   if (!save.playerId) {
     save.playerId = String(getNextSequentialId());
   }
   setSave(save);
 
-  playSound('win');
-  if (typeof fighterToast === 'function') {
-    fighterToast(`✓ مرحباً ${name}!`);
-  }
-
-  refreshGoldDisplay();
-  updateHeartsHUD();
+  if (typeof playSound === 'function') playSound('win');
+  fighterToast(`✓ مرحباً ${name}!`);
   uiShowMenu();
 }
 
-function bindStage7UI() {
-  // زر التسجيل
-  const regBtn = document.getElementById('btn-register');
-  if (regBtn) regBtn.onclick = () => { playSound('click'); submitRegistration(); };
-
-  // زر شراء قلب
-  const buyHeartBtn = document.getElementById('btn-buy-heart');
-  if (buyHeartBtn) {
-    buyHeartBtn.onclick = () => {
-      const save = getSave();
-      const hearts = getHearts();
-      if (hearts >= HEARTS.MAX) {
-        if (typeof fighterToast === 'function') fighterToast('القلوب ممتلئة');
-        return;
-      }
-      if ((save.gold || 0) < HEARTS.COST_GOLD) {
-        if (typeof fighterToast === 'function') fighterToast('⚠ ذهب غير كافٍ');
-        return;
-      }
-      save.gold = (save.gold || 0) - HEARTS.COST_GOLD;
-      save.hearts = hearts + 1;
-      save.heartsLastRegen = Date.now();
-      setSave(save);
-      playSound('coin');
-      if (typeof fighterToast === 'function') fighterToast('✓ تم شراء قلب');
-      refreshGoldDisplay();
-      renderShop();
-      updateHeartsHUD();
-    };
-  }
-}
-
-// عند بدء التطبيق: تحقق إذا كان اللاعب مسجلاً
 function checkRegistrationOnBoot() {
   const save = getSave();
   if (!save.registered || !save.playerName) {
     uiShowWelcome();
-    return true;  // يعني ظهرت شاشة الترحيب
+    return true;
   }
   return false;
 }
 
-// تحديث دوري للقلوب (تجديد تلقائي)
-setInterval(() => {
-  if (typeof getHearts === 'function') {
-    getHearts();  // يُحدّث الحفظ إذا لزم
-    updateHeartsHUD();
-  }
-}, 30000);
-// ============ تحديث معلومات اللاعب ============
 function updatePlayerInfoDisplay() {
   const save = getSave();
   const nameEl = document.getElementById('player-info-name');
@@ -642,126 +404,346 @@ function updatePlayerInfoDisplay() {
   if (nameEl) nameEl.textContent = save.playerName || 'لاعب';
   if (idEl) idEl.textContent = 'ID: ' + (save.playerId || '-----');
 }
-// ============ فتح شاشة الملف الشخصي ============
+
 function uiShowProfile() {
   uiHideAllScreens();
   document.getElementById('hud-top').style.display = 'none';
   document.getElementById('controls').style.display = 'none';
   document.getElementById('profile-screen').classList.remove('hidden');
   if (typeof setCameraOrbit === 'function') setCameraOrbit(true);
-  if (typeof showFloatingBack === 'function') showFloatingBack();
+  showFloatingBack();
 
   const save = getSave();
   document.getElementById('prof-name').value = save.playerName || '';
   document.getElementById('prof-phone').value = save.playerPhone || '';
   document.getElementById('prof-age').value = save.playerAge || '';
-  document.getElementById('prof-id-display').textContent = save.playerId || '---';
+  document.getElementById('prof-id-display').textContent = save.playerId || '101';
 }
 
-// ============ حفظ الملف الشخصي ============
 function saveProfile() {
   const name = document.getElementById('prof-name').value.trim();
   const phone = document.getElementById('prof-phone').value.trim();
   const age = document.getElementById('prof-age').value.trim();
 
   if (!name || name.length < 2) {
-    if (typeof fighterToast === 'function') fighterToast('⚠ الاسم قصير جداً');
-    return;
-  }
-  if (phone && !/^[0-9+\-\s]{5,15}$/.test(phone)) {
-    if (typeof fighterToast === 'function') fighterToast('⚠ رقم هاتف غير صحيح');
-    return;
-  }
-  if (age && (isNaN(+age) || +age < 1 || +age > 120)) {
-    if (typeof fighterToast === 'function') fighterToast('⚠ عمر غير صحيح');
+    fighterToast('⚠️ الاسم قصير جداً');
     return;
   }
 
   const save = getSave();
   save.playerName = name;
-  if (phone) save.playerPhone = phone;
-  if (age) save.playerAge = age;
+  save.playerPhone = phone;
+  save.playerAge = age;
+  if (!save.playerId) save.playerId = String(getNextSequentialId());
   setSave(save);
 
-  if (typeof fighterToast === 'function') fighterToast('✓ تم الحفظ');
-  playSound('coin');
+  if (typeof playSound === 'function') playSound('coin');
+  fighterToast('✓ تم حفظ البيانات');
   updatePlayerInfoDisplay();
   uiShowMenu();
 }
-function showFloatingBack() {
-  const btn = document.getElementById('floating-back-btn');
-  if (btn) btn.classList.remove('hidden');
+// ============ شاشات النتيجة، الإعلانات ونسخ الكود ============
+function showResultBanner(won, reward) {
+  const banner = document.getElementById('result-banner');
+  const title = document.getElementById('result-title');
+  const sub = document.getElementById('result-sub');
+  const adDouble = document.getElementById('btn-ad-double');
+  const adCont = document.getElementById('btn-ad-continue');
+  const nextBtn = document.getElementById('btn-result-next');
+
+  if (!banner) return;
+  banner.classList.remove('hidden');
+  if (title) {
+    title.textContent = won ? 'فوز!' : 'هزيمة!';
+    title.style.color = won ? '#00ffaa' : '#ff4455';
+  }
+  if (sub) {
+    sub.textContent = won ? `المكافأة: +${reward} 🪙` : 'حاول مرة أخرى!';
+  }
+  if (adDouble) adDouble.style.display = won ? 'inline-block' : 'none';
+  if (adCont) adCont.style.display = !won ? 'inline-block' : 'none';
+  if (nextBtn) {
+    nextBtn.textContent = won ? '➡ المرحلة التالية' : '🔄 إعادة المحاولة';
+    nextBtn.style.display = (typeof game !== 'undefined' && game.mode === 'online') ? 'none' : 'inline-block';
+  }
 }
 
-function hideFloatingBack() {
-  const btn = document.getElementById('floating-back-btn');
-  if (btn) btn.classList.add('hidden');
+function hideResult() {
+  const banner = document.getElementById('result-banner');
+  if (banner) banner.classList.add('hidden');
 }
 
-// ============ ربط زر الرجوع العائم ============
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+function showRewardedAd(callback) {
+  fighterToast('🎬 جاري تشغيل الإعلان...');
+  setTimeout(() => {
+    if (callback) callback(true);
+  }, 1200);
+}
+
 function bindFloatingBack() {
   const btn = document.getElementById('floating-back-btn');
   if (btn) {
     btn.onclick = () => {
-      playSound('click');
+      if (typeof playSound === 'function') playSound('click');
       uiShowMenu();
     };
   }
 }
 
-// ============ ربط زر الإعلان (القائمة + المعركة) ============
 function bindAdHeartButtons() {
   const menuBtn = document.getElementById('btn-watch-ad-heart');
   const battleBtn = document.getElementById('btn-ad-heart-battle');
+  const modalBtn = document.getElementById('btn-watch-ad-heart-modal');
 
   const handler = () => {
     if (getHearts() >= HEARTS.MAX) {
-      if (typeof fighterToast === 'function') fighterToast('القلوب ممتلئة');
+      fighterToast('القلوب ممتلئة');
       return;
     }
     showRewardedAd((success) => {
       if (success) {
-        addHeart();
+        addHeart(1);
         updateHeartsHUD();
-        if (typeof fighterToast === 'function') fighterToast('✓ ربحت قلباً!');
-        playSound('coin');
+        const modal = document.getElementById('no-hearts-modal');
+        if (modal) modal.classList.add('hidden');
+        fighterToast('✓ ربحت قلباً!');
+        if (typeof playSound === 'function') playSound('coin');
       }
     });
   };
 
   if (menuBtn) menuBtn.onclick = handler;
   if (battleBtn) battleBtn.onclick = handler;
+  if (modalBtn) modalBtn.onclick = handler;
 }
 
-// ============ ربط زر الموسيقى ============
 function bindMusicToggle() {
   const btn = document.getElementById('music-toggle-btn');
   if (!btn) return;
   btn.onclick = () => {
-    const enabled = toggleMusic();
-    btn.textContent = enabled ? '🔊' : '🔇';
-    btn.classList.toggle('muted', !enabled);
-    if (typeof fighterToast === 'function') {
+    if (typeof toggleMusic === 'function') {
+      const enabled = toggleMusic();
+      btn.textContent = enabled ? '🔊' : '🔇';
+      btn.classList.toggle('muted', !enabled);
       fighterToast(enabled ? 'الموسيقى نشطة' : 'الموسيقى مكتومة');
     }
   };
 }
+// ============ ربط جميع أزرار الواجهة ============
+function bindUIButtons() {
+  // ---- زر ابدأ المراحل ----
+  const campBtn = document.getElementById('btn-campaign');
+  if (campBtn) {
+    campBtn.onclick = () => {
+      if (typeof playSound === 'function') playSound('click');
+      const hearts = typeof getHearts === 'function' ? getHearts() : 7;
+      if (hearts <= 0) {
+        const modal = document.getElementById('no-hearts-modal');
+        if (modal) modal.classList.remove('hidden');
+        return;
+      }
+      const stg = typeof getMaxStage === 'function' ? getMaxStage() : 1;
+      if (typeof startCampaignBattle === 'function') {
+        startCampaignBattle(stg);
+      }
+    };
+  }
+
+  // ---- زر التسجيل وشراء قلب ----
+  const regBtn = document.getElementById('btn-register');
+  if (regBtn) regBtn.onclick = () => { if (typeof playSound === 'function') playSound('click'); submitRegistration(); };
+
+  const buyHeartBtn = document.getElementById('btn-buy-heart');
+  if (buyHeartBtn) {
+    buyHeartBtn.onclick = () => {
+      const save = getSave();
+      const hearts = getHearts();
+      if (hearts >= HEARTS.MAX) return fighterToast('القلوب ممتلئة');
+      if ((save.gold || 0) < HEARTS.COST_GOLD) return fighterToast('⚠️ ذهب غير كافٍ');
+      save.gold = (save.gold || 0) - HEARTS.COST_GOLD;
+      setSave(save);
+      addHeart(1);
+      if (typeof playSound === 'function') playSound('coin');
+      fighterToast('✓ تم شراء قلب');
+      refreshGoldDisplay();
+      renderShop();
+      updateHeartsHUD();
+    };
+  }
+
+  // ---- الملف الشخصي ----
+  const profBtn = document.getElementById('btn-profile');
+  if (profBtn) profBtn.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowProfile(); };
+  const profBack = document.getElementById('profile-back');
+  if (profBack) profBack.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowMenu(); };
+  const profSave = document.getElementById('btn-save-profile');
+  if (profSave) profSave.onclick = () => { if (typeof playSound === 'function') playSound('click'); saveProfile(); };
+
+  bindFloatingBack();
+  bindAdHeartButtons();
+  bindMusicToggle();
+
+  // ---- المتجر ----
+  const shopBtn = document.getElementById('btn-shop');
+  if (shopBtn) shopBtn.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowShop(); };
+  const shopBack = document.getElementById('shop-back');
+  if (shopBack) shopBack.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowMenu(); };
+
+  // ---- الأونلاين ----
+  const createBtn = document.getElementById('btn-create-room');
+  if (createBtn) createBtn.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowCreateRoom(); };
+  const createBack = document.getElementById('create-back');
+  if (createBack) createBack.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowMenu(); };
+
+  const joinBtn = document.getElementById('btn-join-room');
+  if (joinBtn) joinBtn.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowJoinRoom(); };
+  const joinBack = document.getElementById('join-back');
+  if (joinBack) joinBack.onclick = () => { if (typeof playSound === 'function') playSound('click'); uiShowMenu(); };
+
+  // ---- أزرار شاشة النتيجة والمتابعة ----
+  const contRes = document.getElementById('btn-continue-to-result');
+  if (contRes) {
+    contRes.onclick = () => {
+      const cp = document.getElementById('continue-prompt');
+      if (cp) cp.classList.add('hidden');
+      const f0 = game.fighters && game.fighters[0];
+      const f1 = game.fighters && game.fighters[1];
+      const won = f0 && f1 ? f0.hp > f1.hp : true;
+      showResultBanner(won, game.lastReward || 100);
+    };
+  }
+
+  const resNext = document.getElementById('btn-result-next');
+  if (resNext) {
+    resNext.onclick = () => {
+      hideResult();
+      const stg = getMaxStage();
+      if (typeof startCampaignBattle === 'function') startCampaignBattle(stg);
+    };
+  }
+
+  const resMenu = document.getElementById('btn-result-menu');
+  if (resMenu) {
+    resMenu.onclick = () => {
+      if (typeof clearBattle === 'function') clearBattle();
+      uiShowMenu();
+    };
+  }
+
+  const adDouble = document.getElementById('btn-ad-double');
+  if (adDouble) {
+    adDouble.onclick = () => {
+      showRewardedAd((ok) => {
+        if (ok && game.lastReward) {
+          addGold(game.lastReward);
+          refreshGoldDisplay();
+          adDouble.style.display = 'none';
+          fighterToast(`🎉 تم مضاعفة المكافأة (+${game.lastReward} 🪙)`);
+        }
+      });
+    };
+  }
+
+  const closeHearts = document.getElementById('btn-close-hearts-modal');
+  if (closeHearts) {
+    closeHearts.onclick = () => {
+      const m = document.getElementById('no-hearts-modal');
+      if (m) m.classList.add('hidden');
+    };
+  }
+
+  // ---- نسخ كود الغرفة ----
+  const copyBtn = document.getElementById('btn-copy-code');
+  if (copyBtn) {
+    copyBtn.onclick = () => {
+      const code = document.getElementById('room-id-display').textContent;
+      if (code && code !== '----' && /^\d{4}$/.test(code)) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => fighterToast(`✓ تم نسخ الكود: ${code}`)).catch(() => {
+            fallbackCopy(code);
+            fighterToast(`✓ تم نسخ الكود: ${code}`);
+          });
+        } else {
+          fallbackCopy(code);
+          fighterToast(`✓ تم نسخ الكود: ${code}`);
+        }
+        if (typeof playSound === 'function') playSound('coin');
+      } else {
+        fighterToast('لا يوجد كود غرفة بعد');
+      }
+    };
+  }
+
+  // ---- مسح الحفظ ----
+  const clearBtn = document.getElementById('btn-clear-save');
+  if (clearBtn) clearBtn.onclick = () => {
+    if (confirm('هل تريد مسح كل التقدم؟ (الذهب، المقاتلون، الترقيات)')) {
+      localStorage.removeItem(GAME_CONST.STORAGE_KEY);
+      location.reload();
+    }
+  };
+
+  // ---- المايك والسماعة ----
+  const micBtn = document.getElementById('mic-btn');
+  if (micBtn) {
+    let micMuted = false;
+    micBtn.onclick = () => {
+      micMuted = !micMuted;
+      micBtn.classList.toggle('muted', micMuted);
+      micBtn.textContent = micMuted ? '🔇' : '🎤';
+      fighterToast(micMuted ? 'تم كتم المايك' : 'المايك نشط');
+      window.micMutedState = micMuted;
+    };
+  }
+
+  const speakerBtn = document.getElementById('speaker-btn');
+  if (speakerBtn) {
+    let speakerMuted = false;
+    speakerBtn.onclick = () => {
+      speakerMuted = !speakerMuted;
+      speakerBtn.classList.toggle('muted', speakerMuted);
+      speakerBtn.textContent = speakerMuted ? '🔇' : '🔊';
+      fighterToast(speakerMuted ? 'تم كتم السماعة' : 'السماعة نشطة');
+      window.speakerMutedState = speakerMuted;
+    };
+  }
+
+  const joinInput = document.getElementById('join-input');
+  if (joinInput) {
+    joinInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+    });
+  }
+}
+
+setInterval(() => {
+  if (typeof getHearts === 'function') {
+    getHearts();
+    updateHeartsHUD();
+  }
+}, 30000);
+
 // ============ التهيئة ============
 document.addEventListener('DOMContentLoaded', () => {
-  // ننتظر قليلاً حتى تُثبّت باقي السكربتات أزرارها (game.js، fighter.js)
   setTimeout(() => {
     bindUIButtons();
     refreshGoldDisplay();
-        console.log('✓ المرحلة 5 جاهزة — المتجر والشاشات مفعّلة');
-    console.log('✓ المرحلة 7أ جاهزة — XFight + التسجيل + القلوب');
-
-    // تحقق من التسجيل
     if (!checkRegistrationOnBoot()) {
       updateHeartsHUD();
       updatePlayerInfoDisplay();
+      uiShowMenu();
     }
-
-    // 🎵 موسيقى القائمة
     if (typeof startMenuMusic === 'function') startMenuMusic();
-  }, 300);
+  }, 150);
 });
