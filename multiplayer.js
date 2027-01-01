@@ -1,8 +1,8 @@
-/* ================================================================
-   Aws Fight 3D — المرحلة 6: اللعب الجماعي أونلاين
-   ================================================================ */
+/* =========================================================
+   Aws Fight 3D - المرحلة 6: اللعب الجماعي أونلاين - multiplayer.js
+   ========================================================= */
 
-// ============ حالة اللعبة الجماعية ============
+// ---------- حالة اللعبة الجماعية ----------
 const mp = {
   peer: null,
   conn: null,
@@ -15,7 +15,7 @@ const mp = {
   remoteAudio: null,
   micMuted: false,
   speakerMuted: false,
-    remoteInputs: { left:false, right:false, up:false, down:false, jump:false, punch:false, kick:false, block:false, special:false },
+  remoteInputs: { left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false, block: false, special: false },
   lastState: null,
   syncTimer: 0,
   inputTimer: 0,
@@ -27,18 +27,18 @@ const mp = {
   helloTimeout: null
 };
 
-// ============ إرسال رسالة ============
+// ---------- إرسال رسالة ----------
 function sendMessage(msg) {
   if (mp.conn && mp.conn.open) {
     try {
       mp.conn.send(msg);
-    } catch(e) {
+    } catch (e) {
       console.warn('Send failed:', e);
     }
   }
 }
 
-// ============ طلب إذن المايك (مبكراً) ============
+// ---------- طلب إذن المايك (مبكرًا) ----------
 async function requestMicPermission() {
   if (mp.audioStream) return;
   try {
@@ -48,21 +48,22 @@ async function requestMicPermission() {
     }
     mp.audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     console.log('✓ تم الحصول على المايك');
-  } catch(err) {
+  } catch (err) {
     console.warn('تم رفض المايك:', err.message);
     if (typeof fighterToast === 'function') {
-      fighterToast('🎤 الدردشة الصوتية معطلة (تم رفض المايك)');
+      fighterToast('الدردشة الصوتية معطلة (تم رفض المايك)');
     }
   }
 }
 
-// ============ إرفاق صوت الطرف الآخر ============
+// ---------- إرفاق صوت الطرف الآخر ----------
 function attachRemoteAudio(stream) {
   if (!stream) return;
   if (mp.remoteAudio) {
-    try { mp.remoteAudio.pause(); } catch(e) {}
+    try { mp.remoteAudio.pause(); } catch (e) {}
     mp.remoteAudio.srcObject = null;
   }
+
   const audio = new Audio();
   audio.srcObject = stream;
   audio.autoplay = true;
@@ -72,7 +73,7 @@ function attachRemoteAudio(stream) {
   console.log('✓ تم ربط صوت الطرف الآخر');
 }
 
-// ============ بدء مكالمة صوتية (المضيف يتصل) ============
+// ---------- بدء مكالمة صوتية (المضيف يتصل) ----------
 function startVoiceChatHost(conn) {
   if (!mp.audioStream) return;
   try {
@@ -80,12 +81,12 @@ function startVoiceChatHost(conn) {
     call.on('stream', (remoteStream) => attachRemoteAudio(remoteStream));
     call.on('error', (err) => console.warn('Voice call error:', err));
     mp.call = call;
-  } catch(e) {
+  } catch (e) {
     console.warn('Voice call failed:', e);
   }
 }
 
-// ============ استقبال مكالمة صوتية (الضيف يرد) ============
+// ---------- استقبال مكالمة صوتية (الضيف يرد) ----------
 function handleIncomingCall(call) {
   try {
     if (mp.audioStream) {
@@ -96,19 +97,18 @@ function handleIncomingCall(call) {
     call.on('stream', (remoteStream) => attachRemoteAudio(remoteStream));
     call.on('error', (err) => console.warn('Voice answer error:', err));
     mp.call = call;
-  } catch(e) {
+  } catch (e) {
     console.warn('Call answer failed:', e);
   }
 }
 
-// ============ إعداد مستمعي الاتصال ============
+// ---------- إعداد مستمعي الاتصال ----------
 function setupConnectionHandlers(conn) {
   conn.on('data', (data) => handleMessage(data));
 
   conn.on('close', () => {
     mp.connected = false;
 
-    // هل ما زلنا على شاشة إنشاء الغرفة؟
     const createScreen = document.getElementById('create-room-screen');
     if (createScreen && !createScreen.classList.contains('hidden')) {
       document.getElementById('create-status').textContent = '✗ انقطع الاتصال';
@@ -116,7 +116,6 @@ function setupConnectionHandlers(conn) {
       return;
     }
 
-    // هل ما زلنا على شاشة الانضمام؟
     const joinScreen = document.getElementById('join-room-screen');
     if (joinScreen && !joinScreen.classList.contains('hidden')) {
       document.getElementById('join-status').textContent = '✗ انقطع الاتصال';
@@ -124,10 +123,9 @@ function setupConnectionHandlers(conn) {
       return;
     }
 
-    // انقطاع أثناء المعركة
     if (game.running && game.mode === 'online' && !game.battleEnded) {
       if (typeof fighterToast === 'function') {
-        fighterToast('⚠ انقطع اتصال صديقك');
+        fighterToast('انقطع اتصال صديقك 🔌');
       }
       game.running = false;
       game.battleEnded = true;
@@ -138,11 +136,11 @@ function setupConnectionHandlers(conn) {
   conn.on('error', (err) => console.error('Conn error:', err));
 }
 
-// ============ معالج الرسائل ============
+// ---------- معالج الرسائل ----------
 function handleMessage(data) {
   if (!data || !data.type) return;
 
-    if (data.type === 'hello') {
+  if (data.type === 'hello') {
     mp.remoteFighterKey = data.fighterKey;
     mp.remotePlayerName = data.playerName || '';
     mp.remoteHelloReceived = true;
@@ -151,17 +149,17 @@ function handleMessage(data) {
       mp.helloTimeout = null;
     }
 
-    // المضيف يبدأ المعركة بعد استلام hello
     if (mp.isHost && mp.myHelloSent) {
       const startTime = Date.now() + 700;
       sendMessage({
         type: 'start',
         hostFighterKey: getCurrentFighter(),
+        hostPlayerName: (typeof getPlayerName === 'function' && getPlayerName()) || '',
         startTime
       });
       setTimeout(() => {
         if (typeof fighterToast === 'function') {
-          fighterToast('🥊 بدء المعركة...');
+          fighterToast('🔥 المعركة بدأت...');
         }
         startOnlineBattle();
       }, 700);
@@ -169,12 +167,13 @@ function handleMessage(data) {
   }
 
   else if (data.type === 'start') {
-    if (mp.isHost) return; // المضيف لا يرد على start
+    if (mp.isHost) return;
     mp.remoteFighterKey = data.hostFighterKey;
+    if (data.hostPlayerName) mp.remotePlayerName = data.hostPlayerName;
     const delay = Math.max(0, (data.startTime || Date.now()) - Date.now());
     setTimeout(() => {
       if (typeof fighterToast === 'function') {
-        fighterToast('🥊 بدء المعركة...');
+        fighterToast('🔥 المعركة بدأت...');
       }
       startOnlineBattle();
     }, delay);
@@ -188,10 +187,26 @@ function handleMessage(data) {
     mp.lastState = data;
   }
 
+  else if (data.type === 'battle_end') {
+    if (!game.battleEnded && !mp.battleEndReceived) {
+      mp.battleEndReceived = true;
+      handleOnlineBattleEnd(data.reason || 'ko', true);
+    }
+  }
+
+  else if (data.type === 'rematch') {
+    if (typeof fighterToast === 'function') {
+      fighterToast('🔄 جولة جديدة!');
+    }
+    mp.battleStarted = false;
+    mp.battleEndReceived = false;
+    startOnlineBattle();
+  }
+
   else if (data.type === 'disconnect') {
     if (game.running && game.mode === 'online' && !game.battleEnded) {
       if (typeof fighterToast === 'function') {
-        fighterToast('⚠ غادر صديقك المعركة');
+        fighterToast('غادر صديقك المعركة 🔌');
       }
       game.running = false;
       game.battleEnded = true;
@@ -200,7 +215,7 @@ function handleMessage(data) {
   }
 }
 
-// ============ خطأ PeerJS ============
+// ---------- أخطاء PeerJS ----------
 function handlePeerError(err) {
   console.error('Peer error:', err);
   let msg = 'خطأ في الاتصال';
@@ -227,31 +242,25 @@ function handlePeerError(err) {
     document.getElementById('join-status').style.color = '#f43';
   }
 }
-
-// ============ إنشاء غرفة ============
+// ---------- إنشاء غرفة ----------
 function createRoom() {
-  // تنظيف أي اتصال سابق
   cleanupOnline(true);
 
-  // توليد كود من 4 أرقام
   mp.roomId = String(Math.floor(1000 + Math.random() * 9000));
   mp.isHost = true;
   mp.myHelloSent = false;
   mp.remoteHelloReceived = false;
 
-  // عرض الكود
   document.getElementById('room-id-display').textContent = mp.roomId;
-  document.getElementById('create-status').textContent = 'جاري الاتصال بالسيرفر...';
+  document.getElementById('create-status').textContent = '⏳ جاري الاتصال بالسيرفر...';
   document.getElementById('create-status').style.color = '#ff0';
 
-  // طلب المايك مبكراً
   requestMicPermission();
 
-  // إنشاء Peer
   const peerId = 'awsfight3d-' + mp.roomId;
   try {
     mp.peer = new Peer(peerId, { debug: 1 });
-  } catch(e) {
+  } catch (e) {
     document.getElementById('create-status').textContent = '✗ فشل إنشاء الاتصال';
     document.getElementById('create-status').style.color = '#f43';
     return;
@@ -268,40 +277,38 @@ function createRoom() {
     mp.conn = conn;
     mp.connected = true;
 
-    document.getElementById('create-status').textContent = '✓ صديقك انضم! جاري التحضير...';
+    document.getElementById('create-status').textContent = '⏳ صديقك انضم! جاري التحضير...';
     document.getElementById('create-status').style.color = '#ff0';
 
     setupConnectionHandlers(conn);
 
-    // أرسل hello مع الاسم
     sendMessage({
       type: 'hello',
       fighterKey: getCurrentFighter(),
       playerName: (typeof getPlayerName === 'function' && getPlayerName()) || ''
     });
     mp.myHelloSent = true;
-    // مهلة استلام hello
+
     mp.helloTimeout = setTimeout(() => {
       if (!mp.remoteHelloReceived) {
-        document.getElementById('create-status').textContent = '✗ لم يصل رد من الصديق (جرّب إعادة المحاولة)';
+        document.getElementById('create-status').textContent = '✗ لم يصل رد من الصديق (جرب إعادة المحاولة)';
         document.getElementById('create-status').style.color = '#f43';
       }
     }, 8000);
 
-    // المضيف يبدأ المكالمة الصوتية
     setTimeout(() => startVoiceChatHost(conn), 200);
   });
 
   mp.peer.on('error', handlePeerError);
 }
 
-// ============ انضمام لغرفة ============
+// ---------- الانضمام لغرفة ----------
 function joinRoom() {
   const input = document.getElementById('join-input');
   const code = input.value.trim();
 
   if (!/^\d{4}$/.test(code)) {
-    document.getElementById('join-status').textContent = 'أدخل كود من 4 أرقام';
+    document.getElementById('join-status').textContent = '✗ أدخل كود من 4 أرقام';
     document.getElementById('join-status').style.color = '#f43';
     return;
   }
@@ -313,15 +320,14 @@ function joinRoom() {
   mp.myHelloSent = false;
   mp.remoteHelloReceived = false;
 
-  document.getElementById('join-status').textContent = 'جاري الاتصال...';
+  document.getElementById('join-status').textContent = '⏳ جاري الاتصال...';
   document.getElementById('join-status').style.color = '#ff0';
 
-  // طلب المايك مبكراً
   requestMicPermission();
 
   try {
     mp.peer = new Peer(null, { debug: 1 });
-  } catch(e) {
+  } catch (e) {
     document.getElementById('join-status').textContent = '✗ فشل إنشاء الاتصال';
     document.getElementById('join-status').style.color = '#f43';
     return;
@@ -331,7 +337,7 @@ function joinRoom() {
     const targetId = 'awsfight3d-' + code;
     try {
       mp.conn = mp.peer.connect(targetId, { reliable: true });
-    } catch(e) {
+    } catch (e) {
       document.getElementById('join-status').textContent = '✗ فشل الاتصال بالغرفة';
       document.getElementById('join-status').style.color = '#f43';
       return;
@@ -345,13 +351,12 @@ function joinRoom() {
 
       setupConnectionHandlers(mp.conn);
 
-    // أرسل hello مع الاسم
-    sendMessage({
-      type: 'hello',
-      fighterKey: getCurrentFighter(),
-      playerName: (typeof getPlayerName === 'function' && getPlayerName()) || ''
-    });
-    mp.myHelloSent = true;
+      sendMessage({
+        type: 'hello',
+        fighterKey: getCurrentFighter(),
+        playerName: (typeof getPlayerName === 'function' && getPlayerName()) || ''
+      });
+      mp.myHelloSent = true;
     });
 
     mp.conn.on('error', (err) => {
@@ -362,27 +367,27 @@ function joinRoom() {
   });
 
   mp.peer.on('error', handlePeerError);
-
-  // استقبال المكالمة الصوتية من المضيف
   mp.peer.on('call', (call) => handleIncomingCall(call));
 }
 
-// ============ إعدادات عادلة للمقاتلين ============
+// ---------- إعدادات عادلة للمقاتلين ----------
 function getFairFighterConfig(fighterKey) {
-  const base = FIGHTERS_DATA[fighterKey] || FIGHTERS_DATA.aws;
+  const defaultBase = FIGHTERS_DATA.aws_legend || FIGHTERS_DATA.aws || Object.values(FIGHTERS_DATA)[0];
+  const base = FIGHTERS_DATA[fighterKey] || defaultBase;
   return {
     name: base.name,
     bodyColor: base.bodyColor,
     accentColor: base.accentColor,
+    glowColor: base.glowColor || base.accentColor,
     style: base.style,
     price: base.price,
     portrait: base.portrait,
-    speed: 5.5,             // سرعة موحدة — عادل
-    damageMultiplier: 1.0   // ضرر موحد — عادل
+    speed: 5.5,
+    damageMultiplier: 1.0
   };
 }
 
-// ============ بدء المعركة الأونلاين ============
+// ---------- بدء المعركة الأونلاين ----------
 function startOnlineBattle() {
   if (mp.battleStarted) return;
   mp.battleStarted = true;
@@ -392,12 +397,11 @@ function startOnlineBattle() {
   game.mode = 'online';
   game.running = false;
   game.battleEnded = false;
-  game.timer = 60;
+  game.timer = 90;
   game.time = 0;
   game.enemyConfig = null;
 
-  // إخفاء كل الشاشات
-   ['menu-screen', 'shop-screen', 'create-room-screen', 'join-room-screen',
+  ['menu-screen', 'shop-screen', 'create-room-screen', 'join-room-screen',
    'welcome-screen', 'profile-screen', 'result-banner', 'continue-prompt',
    'no-hearts-modal'].forEach(id => {
     const el = document.getElementById(id);
@@ -408,20 +412,18 @@ function startOnlineBattle() {
   }, 100);
   if (typeof setCameraOrbit === 'function') setCameraOrbit(false);
 
-  // تحديد المقاتلَين
   let f0Key, f1Key;
   if (mp.isHost) {
     f0Key = getCurrentFighter();
-    f1Key = mp.remoteFighterKey || 'zill';
+    f1Key = mp.remoteFighterKey || 'zill_dark';
   } else {
-    f0Key = mp.remoteFighterKey || 'aws';
+    f0Key = mp.remoteFighterKey || 'aws_legend';
     f1Key = getCurrentFighter();
   }
 
-  const f0Cfg = Object.assign({}, getFairFighterConfig(f0Key), { speed: 8.5 });
-  const f1Cfg = Object.assign({}, getFairFighterConfig(f1Key), { speed: 8.5 });
+  const f0Cfg = Object.assign({}, getFairFighterConfig(f0Key), { speed: 5.5 });
+  const f1Cfg = Object.assign({}, getFairFighterConfig(f1Key), { speed: 5.5 });
 
-  // تطبيق أسماء اللاعبين
   const myName = (typeof getPlayerName === 'function' && getPlayerName()) || '';
   const otherName = mp.remotePlayerName || '';
 
@@ -433,54 +435,49 @@ function startOnlineBattle() {
     if (myName) f1Cfg.name = myName;
   }
 
-  // إنشاء المقاتلين بإعدادات متساوية تماماً
   const f0 = new Fighter(f0Cfg, -2.5, 1);
   const f1 = new Fighter(f1Cfg, 2.5, -1);
 
-  // قوة متساوية تماماً — عادل 100%
-  f0.maxHp = 100; f0.hp = 100; f0.energy = 0; f0.damageMult = 1.0;
-  f1.maxHp = 100; f1.hp = 100; f1.energy = 0; f1.damageMult = 1.0;
+  const ONLINE_MAX_HP = 350;
+  f0.maxHp = ONLINE_MAX_HP; f0.hp = ONLINE_MAX_HP; f0.energy = 0; f0.damageMult = 1.0;
+  f1.maxHp = ONLINE_MAX_HP; f1.hp = ONLINE_MAX_HP; f1.energy = 0; f1.damageMult = 1.0;
 
   game.fighters = [f0, f1];
 
-  // HUD
   document.getElementById('hud-top').style.display = 'flex';
   document.getElementById('controls').style.display = 'flex';
-  document.getElementById('room-status').textContent = `أونلاين (غرفة ${mp.roomId})`;
+  document.getElementById('room-status').textContent = `أونلاين (${mp.roomId})`;
   document.getElementById('p1-name').textContent = f0Cfg.name;
-  document.getElementById('p1-portrait').textContent = f0Cfg.portrait || '👤';
+  document.getElementById('p1-portrait').textContent = f0Cfg.portrait || '⚔️';
   document.getElementById('p2-name').textContent = f1Cfg.name;
-  document.getElementById('p2-portrait').textContent = f1Cfg.portrait || '🥷';
+  document.getElementById('p2-portrait').textContent = f1Cfg.portrait || '⚔️';
   document.getElementById('p1-hp').style.width = '100%';
   document.getElementById('p1-en').style.width = '0%';
   document.getElementById('p2-hp').style.width = '100%';
   document.getElementById('p2-en').style.width = '0%';
-  document.getElementById('timer').textContent = '60';
+  document.getElementById('timer').textContent = '90';
   document.getElementById('timer').classList.remove('warn');
 
-  // إعادة تعيين المدخلات
   if (typeof demo !== 'undefined' && demo.inputs) {
     for (const k in demo.inputs) demo.inputs[k] = false;
   }
-  mp.remoteInputs = { left:false, right:false, jump:false, punch:false, kick:false, block:false, special:false };
+  mp.remoteInputs = { left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false, block: false, special: false };
   mp.lastState = null;
   mp.battleEndReceived = false;
   mp.syncTimer = 0;
   mp.inputTimer = 0;
 
-  // بدء العد
-    // إعادة تعيين سحب الكاميرا + تفعيل منطقة الكاميرا
   if (typeof battleCameraDragAngle !== 'undefined') battleCameraDragAngle = 0;
   const cda = document.getElementById('camera-drag-area');
   if (cda) cda.classList.add('active');
 
-    if (typeof announce === 'function') {
+  if (typeof announce === 'function') {
     announce('استعد!', { rate: 1.15, pitch: 1.25 });
   }
 
   setTimeout(() => {
     if (typeof announce === 'function') {
-      announce('قاتل!', { rate: 1.2, pitch: 1.35 });
+      announce('ابدأ!', { rate: 1.2, pitch: 1.35 });
     }
     game.running = true;
     playSound('click');
@@ -488,36 +485,34 @@ function startOnlineBattle() {
   }, 900);
 }
 
-// ============ إطار المعركة الأونلاين ============
+// ---------- إطار المعركة الأونلاين ----------
 function onOnlineFrame(dt, f0, f1) {
-  if (!mp.connected) return;
+  if (!mp.connected || game.battleEnded) return;
 
-  // إرسال المدخلات المحلية (30 Hz)
   mp.inputTimer += dt;
   if (mp.inputTimer >= 0.033) {
     mp.inputTimer = 0;
     sendMessage({ type: 'input', inputs: demo.inputs });
   }
 
-  // المضيف يرسل حالة موثوقة (10 Hz)
   if (mp.isHost) {
     mp.syncTimer += dt;
     if (mp.syncTimer >= 0.1) {
       mp.syncTimer = 0;
       sendMessage({
         type: 'state',
-        f0: { x: f0.root.position.x, hp: f0.hp, en: f0.energy, ko: f0.ko },
-        f1: { x: f1.root.position.x, hp: f1.hp, en: f1.energy, ko: f1.ko }
+        f0: { x: f0.root.position.x, z: f0.root.position.z, hp: f0.hp, en: f0.energy, ko: f0.ko },
+        f1: { x: f1.root.position.x, z: f1.root.position.z, hp: f1.hp, en: f1.energy, ko: f1.ko }
       });
     }
   }
 
-  // الضيف يطبّق حالة المضيف
   if (!mp.isHost && mp.lastState) {
     const s = mp.lastState;
     if (s.f0) {
       const dx0 = s.f0.x - f0.root.position.x;
-      if (Math.abs(dx0) > 0.3) f0.root.position.x += dx0 * 0.4;
+      if (Math.abs(dx0) > 0.1) f0.root.position.x += dx0 * 0.4;
+      if (typeof s.f0.z === 'number') f0.root.position.z += (s.f0.z - f0.root.position.z) * 0.4;
       f0.hp = s.f0.hp;
       f0.energy = s.f0.en;
       if (s.f0.ko && !f0.ko) {
@@ -528,7 +523,8 @@ function onOnlineFrame(dt, f0, f1) {
     }
     if (s.f1) {
       const dx1 = s.f1.x - f1.root.position.x;
-      if (Math.abs(dx1) > 0.3) f1.root.position.x += dx1 * 0.4;
+      if (Math.abs(dx1) > 0.1) f1.root.position.x += dx1 * 0.4;
+      if (typeof s.f1.z === 'number') f1.root.position.z += (s.f1.z - f1.root.position.z) * 0.4;
       f1.hp = s.f1.hp;
       f1.energy = s.f1.en;
       if (s.f1.ko && !f1.ko) {
@@ -539,15 +535,28 @@ function onOnlineFrame(dt, f0, f1) {
     }
     mp.lastState = null;
   }
-}
 
-// ============ نهاية المعركة الأونلاين ============
-function handleOnlineBattleEnd(reason) {
+  if ((f0.hp <= 0 || f1.hp <= 0 || f0.ko || f1.ko) && !game.battleEnded) {
+    if (f0.hp <= 0) { f0.hp = 0; f0.ko = true; f0.state = 'ko'; }
+    if (f1.hp <= 0) { f1.hp = 0; f1.ko = true; f1.state = 'ko'; }
+    handleOnlineBattleEnd('ko');
+  }
+}
+// ---------- نهاية المعركة الأونلاين ----------
+function handleOnlineBattleEnd(reason, fromRemote = false) {
+  if (game.battleEnded) return;
+  game.battleEnded = true;
+  game.running = false;
+  mp.battleStarted = false;
+
+  if (!fromRemote && mp.connected) {
+    sendMessage({ type: 'battle_end', reason: reason || 'ko' });
+  }
+
   if (typeof stopBattleMusic === 'function') stopBattleMusic();
   const cda = document.getElementById('camera-drag-area');
   if (cda) cda.classList.remove('active');
 
-  // 📺 عدّاد النزالات — إعلان كل نزالين
   const save = getSave();
   save.onlineMatchCount = (save.onlineMatchCount || 0) + 1;
   setSave(save);
@@ -561,20 +570,23 @@ function handleOnlineBattleEnd(reason) {
 
   let localWon;
   if (mp.isHost) {
-    // المضيف يتحكم بـ f0
     if (reason === 'timeout') localWon = f0.hp >= f1.hp;
     else localWon = f1.hp <= 0 && f0.hp > 0;
   } else {
-    // الضيف يتحكم بـ f1
-    if (reason === 'timeout') localWon = f1.hp > f0.hp;
+    if (reason === 'timeout') localWon = f1.hp >= f0.hp;
     else localWon = f0.hp <= 0 && f1.hp > 0;
   }
 
-  playSound(localWon ? 'win' : 'lose');
-  showOnlineResult(localWon);
+  setTimeout(() => {
+    playSound(localWon ? 'win' : 'lose');
+    if (typeof announce === 'function') {
+      announce(localWon ? 'لقد فزت!' : 'لقد خسرت!', { rate: 1.1, pitch: localWon ? 1.2 : 0.9 });
+    }
+    showOnlineResult(localWon);
+  }, 700);
 }
 
-// ============ عرض النتيجة الأونلاين ============
+// ---------- عرض النتيجة الأونلاين ----------
 function showOnlineResult(playerWon) {
   const banner = document.getElementById('result-banner');
   const title = document.getElementById('result-title');
@@ -584,11 +596,11 @@ function showOnlineResult(playerWon) {
   const adDouble = document.getElementById('btn-ad-double');
   const adContinue = document.getElementById('btn-ad-continue');
 
-  title.textContent = playerWon ? 'فوز!' : 'خسارة';
+  title.textContent = playerWon ? '🏆 انتصار!' : '💀 خسارة!';
   title.className = 'result-title ' + (playerWon ? 'win' : 'lose');
-  sub.textContent = playerWon ? '🏆 لقد هزمت صديقك!' : '😔 صديقك هزمك!';
-  adDouble.style.display = 'none';
-  adContinue.style.display = 'none';
+  sub.textContent = playerWon ? '🔥 لقد هزمت صديقك!' : '😤 صديقك هزمك هذه المرة';
+  if (adDouble) adDouble.style.display = 'none';
+  if (adContinue) adContinue.style.display = 'none';
 
   const backToMenu = () => {
     playSound('click');
@@ -597,14 +609,33 @@ function showOnlineResult(playerWon) {
     uiShowMenu();
   };
 
-  nextBtn.textContent = '🏠 القائمة الرئيسية';
-  nextBtn.onclick = backToMenu;
-  menuBtn.onclick = backToMenu;
+  if (nextBtn) {
+    nextBtn.style.display = 'inline-block';
+    nextBtn.textContent = '🔄 جولة أخرى';
+    nextBtn.onclick = () => {
+      playSound('click');
+      if (mp.connected) {
+        sendMessage({ type: 'rematch' });
+        mp.battleStarted = false;
+        mp.battleEndReceived = false;
+        startOnlineBattle();
+      } else {
+        backToMenu();
+      }
+    };
+  }
 
+  if (menuBtn) {
+    menuBtn.style.display = 'inline-block';
+    menuBtn.textContent = '🏠 القائمة الرئيسية';
+    menuBtn.onclick = backToMenu;
+  }
+
+  banner.style.display = 'flex';
   banner.classList.remove('hidden');
 }
 
-// ============ نتيجة الانقطاع ============
+// ---------- نتيجة الانقطاع ----------
 function showDisconnectResult() {
   const banner = document.getElementById('result-banner');
   const title = document.getElementById('result-title');
@@ -614,11 +645,11 @@ function showDisconnectResult() {
   const adDouble = document.getElementById('btn-ad-double');
   const adContinue = document.getElementById('btn-ad-continue');
 
-  title.textContent = 'انقطع الاتصال';
+  title.textContent = '🔌 انقطع الاتصال';
   title.className = 'result-title lose';
   sub.textContent = 'غادر صديقك المعركة';
-  adDouble.style.display = 'none';
-  adContinue.style.display = 'none';
+  if (adDouble) adDouble.style.display = 'none';
+  if (adContinue) adContinue.style.display = 'none';
 
   const backToMenu = () => {
     playSound('click');
@@ -627,18 +658,22 @@ function showDisconnectResult() {
     uiShowMenu();
   };
 
-  nextBtn.textContent = '🏠 القائمة الرئيسية';
-  nextBtn.onclick = backToMenu;
-  menuBtn.onclick = backToMenu;
+  if (nextBtn) {
+    nextBtn.textContent = '🏠 القائمة الرئيسية';
+    nextBtn.onclick = backToMenu;
+  }
+  if (menuBtn) {
+    menuBtn.onclick = backToMenu;
+  }
 
+  banner.style.display = 'flex';
   banner.classList.remove('hidden');
 }
 
-// ============ تنظيف الموارد ============
+// ---------- تنظيف الموارد ----------
 function cleanupOnline(softOnly) {
-  // إشعار الصديق قبل القطع (إلا في التنظيف الخفيف قبل إنشاء غرفة جديدة)
   if (!softOnly && mp.conn && mp.conn.open) {
-    try { mp.conn.send({ type: 'disconnect' }); } catch(e) {}
+    try { mp.conn.send({ type: 'disconnect' }); } catch (e) {}
   }
 
   if (mp.helloTimeout) {
@@ -647,12 +682,12 @@ function cleanupOnline(softOnly) {
   }
 
   if (mp.call) {
-    try { mp.call.close(); } catch(e) {}
+    try { mp.call.close(); } catch (e) {}
     mp.call = null;
   }
 
   if (mp.remoteAudio) {
-    try { mp.remoteAudio.pause(); } catch(e) {}
+    try { mp.remoteAudio.pause(); } catch (e) {}
     mp.remoteAudio.srcObject = null;
     mp.remoteAudio = null;
   }
@@ -660,17 +695,17 @@ function cleanupOnline(softOnly) {
   if (mp.audioStream) {
     try {
       mp.audioStream.getTracks().forEach(t => t.stop());
-    } catch(e) {}
+    } catch (e) {}
     mp.audioStream = null;
   }
 
   if (mp.conn) {
-    try { mp.conn.close(); } catch(e) {}
+    try { mp.conn.close(); } catch (e) {}
     mp.conn = null;
   }
 
   if (mp.peer) {
-    try { mp.peer.destroy(); } catch(e) {}
+    try { mp.peer.destroy(); } catch (e) {}
     mp.peer = null;
   }
 
@@ -685,12 +720,11 @@ function cleanupOnline(softOnly) {
   mp.lastState = null;
   mp.syncTimer = 0;
   mp.inputTimer = 0;
-      mp.remoteInputs = { left:false, right:false, up:false, down:false, jump:false, punch:false, kick:false, block:false, special:false };
+  mp.remoteInputs = { left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false, block: false, special: false };
 }
 
-// ============ ربط أزرار الغرف + المايك + السماعة ============
+// ---------- ربط أزرار الغرف + المايك + السماعة ----------
 function setupMultiplayerUI() {
-  // زر الاتصال (join submit) — لم يُربط في ui.js لأن joinRoom موجود
   const joinSubmit = document.getElementById('btn-join-submit');
   if (joinSubmit) {
     joinSubmit.onclick = () => {
@@ -699,57 +733,51 @@ function setupMultiplayerUI() {
     };
   }
 
-  // زر إنشاء الغرفة — uiShowCreateRoom يستدعي createRoom تلقائياً
-  // زر الانضمام — uiShowJoinRoom لا يستدعي شيئاً، فقط يفتح الشاشة
-
-  // المايك
   const micBtn = document.getElementById('mic-btn');
   if (micBtn) {
     micBtn.onclick = () => {
       mp.micMuted = !mp.micMuted;
       micBtn.classList.toggle('muted', mp.micMuted);
-      micBtn.textContent = mp.micMuted ? '🔇' : '🎤';
+      micBtn.textContent = mp.micMuted ? '🔇' : '🎙️';
       if (mp.audioStream) {
         try {
           mp.audioStream.getAudioTracks().forEach(t => {
             t.enabled = !mp.micMuted;
           });
-        } catch(e) {}
+        } catch (e) {}
       }
       if (typeof fighterToast === 'function') {
-        fighterToast(mp.micMuted ? 'تم كتم المايك' : 'المايك نشط');
+        fighterToast(mp.micMuted ? 'تم كتم المايك 🔇' : 'المايك نشط 🎙️');
       }
       playSound('click');
     };
   }
 
-  // السماعة
   const speakerBtn = document.getElementById('speaker-btn');
   if (speakerBtn) {
     speakerBtn.onclick = () => {
       mp.speakerMuted = !mp.speakerMuted;
       speakerBtn.classList.toggle('muted', mp.speakerMuted);
-      speakerBtn.textContent = mp.speakerMuted ? '🔇' : '🔊';
+      speakerBtn.textContent = mp.speakerMuted ? '🔕' : '🔊';
       if (mp.remoteAudio) {
         mp.remoteAudio.muted = mp.speakerMuted;
       }
       if (typeof fighterToast === 'function') {
-        fighterToast(mp.speakerMuted ? 'تم كتم السماعة' : 'السماعة نشطة');
+        fighterToast(mp.speakerMuted ? 'تم كتم السماعة 🔕' : 'السماعة نشطة 🔊');
       }
       playSound('click');
     };
   }
 }
 
-// ============ التهيئة ============
+// ---------- التهيئة ----------
 setTimeout(() => {
   setupMultiplayerUI();
-  console.log('✓ المرحلة 6 جاهزة — اللعب الجماعي مفعّل');
+  console.log('✓ المرحلة 6 جاهزة - اللعب الجماعي متصل');
 }, 700);
 
-// إشعار عند العودة للقائمة الرئيسية أثناء الاتصال
 window.addEventListener('beforeunload', () => {
   if (mp.conn && mp.conn.open) {
-    try { mp.conn.send({ type: 'disconnect' }); } catch(e) {}
+    try { mp.conn.send({ type: 'disconnect' }); } catch (e) {}
   }
 });
