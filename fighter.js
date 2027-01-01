@@ -156,9 +156,10 @@ class Fighter {
     this.comboTimer = 0;
     this.punchSide = 1;
     this.kickType = 0;
-
     this.isGLB = false;
     this.mixer = null;
+    this.bones = {};
+    this.boneBaseRot = {};
 
     const built = buildFallbackMesh(this.config);
     this.root = built.root;
@@ -172,7 +173,7 @@ class Fighter {
       scene.add(this.root);
     }
 
-    // تحميل المجسم الواقعي للجميع (خاص بالشخصية إن وجد أو الأساسي مع تلوين الدرع)
+    // تحميل المجسم الواقعي الموحد (خاص بالشخصية إن وجد أو الأساسي مع تلوين الدرع)
     const customGlb = this.config.glbPath || (this.config.id ? `models/${this.config.id}.glb` : DEFAULT_REALISTIC_GLB);
     this.attachRealisticModel(customGlb);
   }
@@ -181,7 +182,11 @@ class Fighter {
     loadGLBModel(url, (data) => {
       if (!this.root || this._disposed) return;
 
-      const model = data.scene.clone(true);
+      // استنساخ آمن يدعم SkinnedMesh والعظام لكل مقاتل بشكل مستقل
+      const model = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone)
+        ? THREE.SkeletonUtils.clone(data.scene)
+        : data.scene.clone(true);
+
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();
       box.getSize(size);
@@ -201,10 +206,44 @@ class Fighter {
       const primaryColor = new THREE.Color(this.config.primaryColor || 0x1a2634);
       const isCustomTint = (this.config.id && this.config.id !== 'aws_legend') || this.config.customTint;
 
+      this.bones = {};
+      this.boneBaseRot = {};
+
       model.traverse((child) => {
+        // التقاط العظام (Bones) حسب أسمائها الشائعة في Mixamo / Blender / Rigify
+        if (child.isBone) {
+          const n = child.name.toLowerCase();
+          this.boneBaseRot[child.uuid] = child.rotation.clone();
+
+          if (!this.bones.spine && (n.includes('spine1') || n.includes('spine2') || n.includes('spine') || n.includes('chest'))) {
+            this.bones.spine = child;
+          } else if (!this.bones.head && n.includes('head') && !n.includes('top') && !n.includes('end')) {
+            this.bones.head = child;
+          } else if (!this.bones.armR && (n.includes('rightarm') || n.includes('upperarm_r') || n.includes('arm_r') || n.includes('r_upperarm') || (n.includes('arm') && n.includes('r') && !n.includes('fore')))) {
+            this.bones.armR = child;
+          } else if (!this.bones.foreArmR && (n.includes('rightforearm') || n.includes('lowerarm_r') || n.includes('forearm_r') || n.includes('r_forearm') || (n.includes('forearm') && n.includes('r')))) {
+            this.bones.foreArmR = child;
+          } else if (!this.bones.handR && (n.includes('righthand') || n.includes('hand_r') || n.includes('r_hand') || (n.includes('hand') && n.includes('r')))) {
+            this.bones.handR = child;
+          } else if (!this.bones.armL && (n.includes('leftarm') || n.includes('upperarm_l') || n.includes('arm_l') || n.includes('l_upperarm') || (n.includes('arm') && n.includes('l') && !n.includes('fore')))) {
+            this.bones.armL = child;
+          } else if (!this.bones.foreArmL && (n.includes('leftforearm') || n.includes('lowerarm_l') || n.includes('forearm_l') || n.includes('l_forearm') || (n.includes('forearm') && n.includes('l')))) {
+            this.bones.foreArmL = child;
+          } else if (!this.bones.thighR && (n.includes('rightupleg') || n.includes('thigh_r') || n.includes('upleg_r') || n.includes('r_thigh') || (n.includes('upleg') && n.includes('r')))) {
+            this.bones.thighR = child;
+          } else if (!this.bones.shinR && (n.includes('rightleg') || n.includes('calf_r') || n.includes('shin_r') || n.includes('r_calf') || (n.includes('leg') && n.includes('r') && !n.includes('up')))) {
+            this.bones.shinR = child;
+          } else if (!this.bones.thighL && (n.includes('leftupleg') || n.includes('thigh_l') || n.includes('upleg_l') || n.includes('l_thigh') || (n.includes('upleg') && n.includes('l')))) {
+            this.bones.thighL = child;
+          } else if (!this.bones.shinL && (n.includes('leftleg') || n.includes('calf_l') || n.includes('shin_l') || n.includes('l_calf') || (n.includes('leg') && n.includes('l') && !n.includes('up')))) {
+            this.bones.shinL = child;
+          }
+        }
+
         if (child.isMesh) {
           child.castShadow = true;
           child.receiveShadow = true;
+          child.frustumCulled = false;
           if (child.material) {
             child.material = child.material.clone();
             if (isCustomTint) {
@@ -230,7 +269,7 @@ class Fighter {
       // هالات الطاقة الذهبية حول القبضة والقدم + شعاع الركلة
       const fistAuraR = new THREE.Mesh(
         new THREE.SphereGeometry(0.32, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffdd44, transparent: true, opacity: 0.82, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0xffd440, transparent: true, opacity: 0.82, depthWrite: false })
       );
       fistAuraR.position.set(0.25, 1.85, 0.9);
       fistAuraR.visible = false;
@@ -242,13 +281,12 @@ class Fighter {
 
       const footAuraR = new THREE.Mesh(
         new THREE.SphereGeometry(0.42, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.88, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0xffc020, transparent: true, opacity: 0.88, depthWrite: false })
       );
       footAuraR.position.set(0.15, 1.45, 1.15);
       footAuraR.visible = false;
       glbHolder.add(footAuraR);
 
-      // شعاع طاقة ذهبي ممتد أثناء الركلة الطائرة
       const kickBeam = new THREE.Mesh(
         new THREE.ConeGeometry(0.36, 1.5, 12),
         new THREE.MeshBasicMaterial({ color: 0xffdd55, transparent: true, opacity: 0.55, depthWrite: false })
@@ -258,7 +296,7 @@ class Fighter {
       kickBeam.visible = false;
       glbHolder.add(kickBeam);
 
-      // هالة سفلية خفيفة بلون المقاتل
+      // حلقة سفلية مضيئة بلون المقاتل
       const baseRing = new THREE.Mesh(
         new THREE.RingGeometry(0.55, 0.72, 24),
         new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
@@ -282,6 +320,8 @@ class Fighter {
       }
     });
   }
+
+    
 
   triggerHurt() {
     if (this.ko) return;
@@ -390,61 +430,137 @@ class Fighter {
 
     this.animatePose(dt);
   }
-  animatePose(dt) {
+    animatePose(dt) {
     const s = (this.state === 'hit') ? 'hurt' : this.state;
     const t = this.stateTime;
     const time = performance.now() * 0.001;
-    const smooth = Math.min(1, dt * 18);
+    const smooth = Math.min(1, dt * 16);
+
+    // دالة مساعدة لتدوير كل عظمة بسلاسة نسبية لوضعيتها الأصلية
+    const poseBone = (bone, rx, ry, rz) => {
+      if (!bone || !this.boneBaseRot[bone.uuid]) return;
+      const base = this.boneBaseRot[bone.uuid];
+      bone.rotation.x += ((base.x + rx) - bone.rotation.x) * smooth;
+      bone.rotation.y += ((base.y + ry) - bone.rotation.y) * smooth;
+      bone.rotation.z += ((base.z + rz) - bone.rotation.z) * smooth;
+    };
 
     if (this.isGLB && this.glbHolder) {
       const h = this.glbHolder;
       let gx = 0, gy = 0, gz = 0, rx = 0, ry = 0, rz = 0;
       let showFR = false, showFL = false, showFoot = false;
 
+      // الزوايا المستهدفة للعظام
+      let spX = 0, spY = 0, spZ = 0;
+      let armRX = 0, armRY = 0, armRZ = 0, foreRX = 0, handRX = 0;
+      let armLX = 0, armLY = 0, armLZ = 0, foreLX = 0;
+      let thRX = 0, shRX = 0, thLX = 0, shLX = 0;
+
       if (s === 'idle') {
-        gy = Math.sin(time * 3.5) * 0.025;
-        ry = -0.15;
+        const breath = Math.sin(time * 3.5);
+        gy = breath * 0.025;
+        spX = breath * 0.05;
+        // وضعية استعداد قتالية لليدين والسيف
+        armRX = -0.35 + breath * 0.04;
+        foreRX = -0.65;
+        armLX = -0.45 - breath * 0.04;
+        foreLX = -0.75;
       } else if (s === 'walk') {
-        gy = Math.abs(Math.sin(time * 9)) * 0.05;
-        rz = Math.sin(time * 9) * 0.03;
+        const step = Math.sin(time * 10);
+        gy = Math.abs(step) * 0.05;
+        rz = step * 0.03;
         rx = 0.06;
-        ry = -0.1;
+        spY = -step * 0.12;
+        // حركة الساقين والذراعين بالتبادل أثناء المشي
+        thRX = step * 0.65;
+        shRX = Math.max(0, -step) * 0.55;
+        thLX = -step * 0.65;
+        shLX = Math.max(0, step) * 0.55;
+        armRX = -0.3 - step * 0.35;
+        foreRX = -0.55;
+        armLX = -0.35 + step * 0.35;
+        foreLX = -0.65;
       } else if (s === 'block') {
-        rx = -0.08;
-        ry = -0.38;
-        gz = -0.12;
+        rx = -0.06;
+        ry = -0.25;
+        gz = -0.1;
+        // رفع الذراعين والسيف أمام الصدر للصد
+        spX = 0.08;
+        armRX = -1.05; armRY = -0.35; foreRX = -1.15;
+        armLX = -1.1;  armLY = 0.4;   foreLX = -1.2;
       } else if (s === 'jump') {
         rx = -0.12;
+        thRX = -0.55; shRX = 0.75;
+        thLX = -0.35; shLX = 0.55;
+        armRX = -0.8; armLX = -0.8;
       } else if (s === 'punch') {
         const p = Math.sin(Math.min(1, t / 0.28) * Math.PI);
-        gz = 0.36 * p;
-        ry = this.punchSide * 0.34 * p;
-        rx = 0.08 * p;
-        if (this.punchSide > 0) showFR = true;
-        else showFL = true;
+        gz = 0.32 * p;
+        ry = this.punchSide * 0.35 * p;
+        spY = this.punchSide * 0.45 * p;
+        if (this.punchSide > 0) {
+          // ضربة باليد اليمنى / السيف للأمام بقوة
+          armRX = -1.45 * p;
+          foreRX = -0.15 * p;
+          handRX = 0.45 * p;
+          armLX = -0.3; foreLX = -0.8;
+          showFR = true;
+        } else {
+          // لكمة باليد اليسرى
+          armLX = -1.45 * p;
+          foreLX = -0.15 * p;
+          armRX = -0.35; foreRX = -0.7;
+          showFL = true;
+        }
       } else if (s === 'kick') {
-        // وضعية الركلة الطائرة (Flying Kick) مثل الصورة المستهدفة
         const p = Math.sin(Math.min(1, t / 0.38) * Math.PI);
-        gy = 0.45 * p;
-        gz = 0.48 * p;
-        rx = -0.34 * p;
-        ry = 0.28 * p;
-        rz = -0.18 * p;
+        gy = 0.35 * p;
+        gz = 0.38 * p;
+        rx = -0.32 * p;
+        ry = 0.3 * p;
+        // رفع الفخذ والساق اليمنى للركل العالي
+        spX = -0.28 * p;
+        spY = 0.35 * p;
+        thRX = -1.55 * p;
+        shRX = 0.25 * p;
+        thLX = 0.25 * p;
+        armRX = -0.6; armLX = -0.7;
         showFoot = true;
       } else if (s === 'hurt') {
         const p = Math.sin(Math.min(1, t / 0.22) * Math.PI);
-        rx = -0.2 * p;
+        rx = -0.22 * p;
         gz = -0.25 * p;
+        spX = -0.35 * p;
+        armRX = 0.3 * p;
+        armLX = 0.3 * p;
       } else if (s === 'special') {
         const p = Math.min(1, t / 0.3);
-        gy = 0.18 * p;
-        rx = 0.1 * p;
+        gy = 0.2 * p;
+        spX = -0.2 * p;
+        // ضربة السيف/الطاقة الخاصة بكلتا اليدين
+        armRX = -1.65 * p; foreRX = -0.1; handRX = 0.5 * p;
+        armLX = -1.55 * p; foreLX = -0.1;
+        thRX = -0.4 * p; thLX = 0.3 * p;
         showFR = true; showFL = true; showFoot = true;
       } else if (s === 'ko') {
         const p = Math.min(1, t / 0.6);
         rx = -Math.PI * 0.5 * p;
         gy = 0.3 * p;
+        thRX = 0.2 * p; thLX = -0.15 * p;
+        armRX = 0.5 * p; armLX = -0.5 * p;
       }
+
+      // تطبيق الحركة على العظام المكتشفة
+      poseBone(this.bones.spine, spX, spY, spZ);
+      poseBone(this.bones.armR, armRX, armRY, armRZ);
+      poseBone(this.bones.foreArmR, foreRX, 0, 0);
+      poseBone(this.bones.handR, handRX, 0, 0);
+      poseBone(this.bones.armL, armLX, armLY, armLZ);
+      poseBone(this.bones.foreArmL, foreLX, 0, 0);
+      poseBone(this.bones.thighR, thRX, 0, 0);
+      poseBone(this.bones.shinR, shRX, 0, 0);
+      poseBone(this.bones.thighL, thLX, 0, 0);
+      poseBone(this.bones.shinL, shLX, 0, 0);
 
       h.position.lerp(new THREE.Vector3(gx, gy, gz), smooth);
       h.rotation.x += (rx - h.rotation.x) * smooth;
@@ -468,6 +584,7 @@ class Fighter {
       }
     }
   }
+
 
   dispose() {
     this._disposed = true;
