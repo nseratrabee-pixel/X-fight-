@@ -174,7 +174,7 @@ const AI_ROSTER_20 = [
   { name: 'شبح المجرة',       primaryColor: 0x1e1b4b, secondaryColor: 0x0c0a24, accentColor: 0xa78bfa, style: 'aws_legend', portrait: '🌌' },
   { name: 'الأسطورة الخالدة', primaryColor: 0x090d16, secondaryColor: 0x020408, accentColor: 0x00ff88, style: 'dark_lord',  portrait: '👑' }
 ];
-// ============ المراحل المائة (تغيير الحلبة كل 5 مراحل + تجديد الخصوم كل 10 مراحل) ============
+// ---------- المراحل الـ 100 (تغيير الحلبة كل 5 مراحل + تجديد الخصوم كل 10 مراحل) ----------
 function generateStages() {
   const stages = [];
   const themes = ['classic', 'neon', 'crimson', 'gold', 'cyber', 'inferno'];
@@ -183,13 +183,27 @@ function generateStages() {
     const isBoss = (i % 5 === 0);
     const isFinalBoss = (i === 100);
 
-    const baseHp = Math.round(220 + i * 14 + Math.max(0, i - 30) * 6);
-    const damage = +(0.85 + i * 0.022).toFixed(2);
-    const speed = +Math.min(4.8 + i * 0.035, 7.5).toFixed(2);
-    const aiDelay = +Math.max(0.18, 0.72 - i * 0.007).toFixed(2);
+    // تخفيف المراحل الـ 15 الأولى تدريجياً قبل تصاعد التحدي
+    const isEarly = (i <= 15);
+    const baseHp = isEarly
+      ? Math.round(135 + i * 9)
+      : Math.round(210 + i * 14 + Math.max(0, i - 30) * 6);
+
+    const damage = isEarly
+      ? +(0.62 + i * 0.018).toFixed(2)
+      : +(0.82 + i * 0.022).toFixed(2);
+
+    const speed = isEarly
+      ? +Math.min(4.1 + i * 0.045, 5.2).toFixed(2)
+      : +Math.min(4.8 + i * 0.035, 7.5).toFixed(2);
+
+    const aiDelay = isEarly
+      ? +Math.max(0.42, 0.95 - i * 0.03).toFixed(2)
+      : +Math.max(0.18, 0.68 - i * 0.007).toFixed(2);
+
     const reward = Math.round(90 + i * 7 + (isBoss ? 320 : 0));
 
-    // اختيار خصم مختلف من الـ 20 شخصية: يتغير كل 10 مراحل، وللزعماء شخصية مميزة
+    // اختيار خصم مختلف من الـ 20 شخصية: يتجدد كل 10 مراحل بتوليفة شخصية مميزة
     const tier10 = Math.floor((i - 1) / 10); // 0 إلى 9
     const aiIndex = isBoss ? ((tier10 * 2 + 1) % AI_ROSTER_20.length) : ((tier10 * 2) % AI_ROSTER_20.length);
     const aiProfile = AI_ROSTER_20[aiIndex];
@@ -201,10 +215,10 @@ function generateStages() {
     stages.push({
       level: i,
       name: isFinalBoss ? `الزعيم الأسطوري: ${aiProfile.name}` : (isBoss ? `زعيم الحلبة ${i}: ${aiProfile.name}` : `المرحلة ${i} - ${aiProfile.name}`),
-      hp: isFinalBoss ? 1800 : (isBoss ? Math.round(baseHp * 1.55) : baseHp),
-      damage: isBoss ? +(damage * 1.25).toFixed(2) : damage,
-      speed: isBoss ? +Math.min(speed * 1.1, 8.0).toFixed(2) : speed,
-      aiDelay: isBoss ? +(aiDelay * 0.75).toFixed(2) : aiDelay,
+      hp: isFinalBoss ? 1800 : (isBoss ? Math.round(baseHp * (isEarly ? 1.35 : 1.55)) : baseHp),
+      damage: isBoss ? +(damage * (isEarly ? 1.15 : 1.25)).toFixed(2) : damage,
+      speed: isBoss ? +Math.min(speed * 1.08, 8.0).toFixed(2) : speed,
+      aiDelay: isBoss ? +(aiDelay * (isEarly ? 0.85 : 0.75)).toFixed(2) : aiDelay,
       reward: isBoss ? Math.round(reward * 2.5) : reward,
       boss: isBoss,
       finalBoss: isFinalBoss,
@@ -212,8 +226,10 @@ function generateStages() {
       arenaTheme: arenaTheme
     });
   }
+
   return stages;
 }
+
 
 const STAGES = generateStages();
 
