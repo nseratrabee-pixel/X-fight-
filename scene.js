@@ -229,43 +229,51 @@ function buildArena() {
   scene.add(new THREE.AmbientLight(0x1e2c44, 1.25));
   scene.add(new THREE.HemisphereLight(0x3a5580, 0x0a0d16, 0.85));
 
-  // الجمهور المتفاعل حول الحلبة
-  const crowdBodyMat = new THREE.MeshStandardMaterial({ color: 0x0c101d, roughness: 0.7 });
-  const crowdHeadMat = new THREE.MeshStandardMaterial({ color: 0x1a2236, roughness: 0.6 });
+    // الجمهور المتفاعل حول الحلبة (واضح ومضيء)
+  const crowdShirtColors = [0x1e3a5f, 0x3b1e54, 0x1b4332, 0x5c2018, 0x2b2d42];
+  const crowdHeadMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.5 });
   const stickColors = [0x00ffaa, 0xff4422, 0xffd700, 0x00d8ff];
 
-  for (let i = 0; i < 64; i++) {
-    const angle = (i / 64) * Math.PI * 2;
-    if (Math.sin(angle) > 0.68) continue;
+  // إضاءة مخصصة لإبراز الجمهور في الخلفية
+  const crowdLight = new THREE.PointLight(0x4488ff, 2.5, 25);
+  crowdLight.position.set(0, 5, -8.5);
+  scene.add(crowdLight);
+
+  for (let i = 0; i < 60; i++) {
+    const angle = (i / 60) * Math.PI * 2;
+    if (Math.sin(angle) > 0.55) continue;
 
     const row = i % 2;
-    const r = 10.6 + row * 1.35 + (Math.random() * 0.35);
-    const height = 1.15 + Math.random() * 0.35;
+    const r = 8.4 + row * 1.15;
+    const height = 1.25 + Math.random() * 0.3;
 
     const fanGroup = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, height, 8), crowdBodyMat);
+    const shirtMat = new THREE.MeshStandardMaterial({
+      color: crowdShirtColors[i % crowdShirtColors.length],
+      emissive: crowdShirtColors[i % crowdShirtColors.length],
+      emissiveIntensity: 0.25,
+      roughness: 0.6
+    });
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, height, 8), shirtMat);
     torso.position.y = height / 2;
     fanGroup.add(torso);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), crowdHeadMat);
-    head.position.y = height + 0.16;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), crowdHeadMat);
+    head.position.y = height + 0.18;
     fanGroup.add(head);
 
-    let stick = null;
-    if (i % 2 === 0) {
-      const sColor = stickColors[i % stickColors.length];
-      stick = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6),
-        new THREE.MeshBasicMaterial({ color: sColor })
-      );
-      stick.position.set(0.24, height + 0.25, 0);
-      stick.rotation.z = -0.35;
-      fanGroup.add(stick);
-    }
+    const sColor = stickColors[i % stickColors.length];
+    const stick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.035, 0.75, 6),
+      new THREE.MeshBasicMaterial({ color: sColor })
+    );
+    stick.position.set(0.28, height + 0.35, 0);
+    stick.rotation.z = -0.35;
+    fanGroup.add(stick);
 
     const baseX = Math.cos(angle) * r;
     const baseZ = Math.sin(angle) * r * 0.72;
-    const baseY = row * 0.45;
+    const baseY = 0.25 + row * 0.55;
     fanGroup.position.set(baseX, baseY, baseZ);
     fanGroup.lookAt(0, baseY + 1.2, 0);
     scene.add(fanGroup);
@@ -278,6 +286,7 @@ function buildArena() {
       speed: 4.5 + Math.random() * 2.5
     });
   }
+
 
   // عوارض سقف خفيفة
   const ceilingMat = new THREE.MeshBasicMaterial({ color: 0x111522 });
