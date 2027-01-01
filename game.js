@@ -606,7 +606,7 @@ function startCampaignBattle(stageNum) {
   const player = new Fighter(playerCfg, -2.5, 1);
 
   player.isPlayer = true;
-  player.speed = (playerCfg.speed || 5.8) * 2.0;
+  player.speed = (playerCfg.speed || 5.8) * 0.95;
   player.maxHp = 120 + ((getUpgradeHp() - 1) * GAME_CONST.UPGRADE_HP_PER_LEVEL);
   player.hp = player.maxHp;
   player.damageMult = 1 + ((getUpgradeAtk() - 1) * GAME_CONST.UPGRADE_DAMAGE_PER_LEVEL);
@@ -630,7 +630,7 @@ function startCampaignBattle(stageNum) {
   enemy.maxHp = stageCfg.hp;
   enemy.hp = stageCfg.hp;
   enemy.damageMult = stageCfg.damage;
-  enemy.speed = stageCfg.speed * 1.45;
+  enemy.speed = (stageCfg.speed || 4.5) * 0.9;
   enemy.energy = 0;
   if (stageCfg.boss) enemy.root.scale.setScalar(0.85 * 1.25);
 
