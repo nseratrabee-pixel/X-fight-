@@ -1,5 +1,5 @@
 /* XFight Service Worker — network-first مع cache احتياطي */
-const CACHE_NAME = 'xflight-v1';
+const CACHE_NAME = 'xflight-v10';
 const FILES = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const FILES = [
   './game.js',
   './ui.js',
   './multiplayer.js',
-  './manifest.json',
+  './manifest.json','./GLTFLoader.js',
   './icon.svg'
 ];
 
