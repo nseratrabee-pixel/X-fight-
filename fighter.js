@@ -437,9 +437,9 @@ class Fighter {
     this.root.position.x += moveX * moveSpeed * dt;
     this.root.position.z += moveZ * (moveSpeed * 0.75) * dt;
 
-    this.root.position.x = Math.max(-7.5, Math.min(7.5, this.root.position.x));
-    this.root.position.z = Math.max(-3.6, Math.min(3.6, this.root.position.z));
-
+        this.root.position.x = Math.max(-5.2, Math.min(5.2, this.root.position.x));
+    this.root.position.z = Math.max(-2.2, Math.min(2.2, this.root.position.z));
+     
     if (inputs.jump && this.onGround && !this.blocking && !isHurtState) {
       this.vy = 11.5;
       this.onGround = false;
@@ -507,54 +507,59 @@ class Fighter {
     const time = performance.now() * 0.001;
     const smooth = Math.min(1, dt * 18);
 
-    if (this.isGLB && this.glbHolder) {
+        if (this.isGLB && this.glbHolder) {
       const h = this.glbHolder;
       let gx = 0, gy = 0, gz = 0, rx = 0, ry = 0, rz = 0;
       let showFR = false, showFL = false, showFoot = false;
 
       if (s === 'idle') {
-        gy = Math.sin(time * 4.5) * 0.04;
-        rz = Math.sin(time * 2.5) * 0.02;
+        gy = Math.sin(time * 3.5) * 0.025;
+        ry = -0.18;
       } else if (s === 'walk') {
-        gy = Math.abs(Math.sin(time * 12)) * 0.1;
-        rz = Math.sin(time * 12) * 0.06;
-        rx = 0.08;
+        gy = Math.abs(Math.sin(time * 9)) * 0.05;
+        rz = Math.sin(time * 9) * 0.03;
+        rx = 0.05;
+        ry = -0.12;
       } else if (s === 'block') {
-        rx = -0.14;
-        gz = -0.15;
+        rx = -0.08;
+        ry = -0.35;
+        gz = -0.1;
       } else if (s === 'jump') {
-        rx = -0.16;
+        rx = -0.1;
       } else if (s === 'punch') {
         const p = Math.sin(Math.min(1, t / 0.28) * Math.PI);
-        gz = 0.5 * p;
-        ry = this.punchSide * 0.45 * p;
-        rx = 0.18 * p;
+        gz = 0.35 * p;
+        ry = this.punchSide * 0.32 * p;
+        rx = 0.08 * p;
         if (this.punchSide > 0) showFR = true;
         else showFL = true;
       } else if (s === 'kick') {
         const p = Math.sin(Math.min(1, t / 0.38) * Math.PI);
-        gy = 0.38 * p;
-        gz = 0.55 * p;
-        rx = -0.45 * p;
-        ry = (this.kickType === 1 ? Math.PI * 2 * p : 0.4 * p);
+        gy = 0.22 * p;
+        gz = 0.42 * p;
+        rx = -0.22 * p;
+        ry = 0.35 * p;
         showFoot = true;
       } else if (s === 'hurt') {
         const p = Math.sin(Math.min(1, t / 0.22) * Math.PI);
-        rx = -0.36 * p;
-        gz = -0.35 * p;
+        rx = -0.18 * p;
+        gz = -0.22 * p;
       } else if (s === 'special') {
         const p = Math.min(1, t / 0.3);
-        gy = 0.25 * p;
-        rx = 0.2 * p;
+        gy = 0.15 * p;
+        rx = 0.1 * p;
         showFR = true; showFL = true; showFoot = true;
       } else if (s === 'ko') {
         const p = Math.min(1, t / 0.6);
         rx = -Math.PI * 0.5 * p;
-        gy = 0.35 * p;
+        gy = 0.3 * p;
       }
 
-      h.position.set(gx, gy, gz);
-      h.rotation.set(rx, ry, rz);
+      h.position.lerp(new THREE.Vector3(gx, gy, gz), smooth);
+      h.rotation.x += (rx - h.rotation.x) * smooth;
+      h.rotation.y += (ry - h.rotation.y) * smooth;
+      h.rotation.z += (rz - h.rotation.z) * smooth;
+
       if (this.glbFistR) this.glbFistR.visible = showFR;
       if (this.glbFistL) this.glbFistL.visible = showFL;
       if (this.glbFootR) this.glbFootR.visible = showFoot;
